@@ -4,6 +4,15 @@ local ADDON_NAME, ns = ...
 local P = ns.P -- Polypode, ou table locale sans lui (Locale.lua)
 local L = ns.L
 
+-- Menu contextuel : celui de Polypode à la manette (P.ContextMenu, Polypode 2.35.0 : un menu de
+-- Blizzard ouvert par un addon y est bloqué), sinon celui de Blizzard.
+local function ContextMenu(owner, generator)
+	if P and P.ContextMenu then
+		return P.ContextMenu(owner, generator)
+	end
+	return MenuUtil.CreateContextMenu(owner, generator)
+end
+
 -- La carte est une instance du moteur commun aux cartes de Blizzard (MapCanvasMixin, celui de la
 -- carte du monde et de la carte de zone Maj + M), construite par l'addon sans toucher aux cadres de
 -- Blizzard : mêmes images de carte, mêmes fournisseurs de repères (quêtes, points d'intérêt,
@@ -1232,7 +1241,7 @@ ns.OnLanguageApplied(function()
 		onClick = function(button, mouseButton)
 			if mouseButton == "RightButton" and ns.IsGamepad() and MenuUtil then
 				-- Interface manette : Maj + clic malaisé, le recentrage passe par ce menu.
-				MenuUtil.CreateContextMenu(button, function(_, root)
+				ContextMenu(button, function(_, root)
 					root:CreateTitle(L["Polypode Map"])
 					root:CreateButton(L["Options de la carte"], function()
 						ns.ShowOptions(button)

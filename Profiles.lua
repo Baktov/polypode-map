@@ -4,6 +4,15 @@ local _, ns = ...
 local P = ns.P
 local L = ns.L
 
+-- Menu contextuel : celui de Polypode à la manette (P.ContextMenu, Polypode 2.35.0 : un menu de
+-- Blizzard ouvert par un addon y est bloqué), sinon celui de Blizzard.
+local function ContextMenu(owner, generator)
+	if P and P.ContextMenu then
+		return P.ContextMenu(owner, generator)
+	end
+	return MenuUtil.CreateContextMenu(owner, generator)
+end
+
 -- Les réglages de la carte sont par personnage (PolypodeMapDB). Pour les copier d'un personnage à
 -- l'autre, chaque personnage dépose une copie de sa disposition (position, taille, options) dans
 -- PolypodeMapSharedDB, sauvegarde du compte : 2 s après chaque changement et à la déconnexion.
@@ -442,7 +451,7 @@ function ns.ShowLayoutMenu(owner)
 		return
 	end
 	SaveOwn(true) -- sa propre disposition à jour (la liste ne la montre pas)
-	MenuUtil.CreateContextMenu(owner or UIParent, function(_, root)
+	ContextMenu(owner or UIParent, function(_, root)
 		root:CreateTitle(L["Disposition de la carte"])
 		local copy = root:CreateButton(L["Copier depuis"])
 		local any = false
