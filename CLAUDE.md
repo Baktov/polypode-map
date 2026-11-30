@@ -42,6 +42,7 @@ Pièges connus :
 - Positions : `C_Map.GetPlayerMapPosition` ne marche que pour soi et le groupe, et ne renvoie rien
   en instance ; valeurs secrètes écartées par `issecretvalue` (`ns.IsSecret`).
 - `AcquirePin` appelle `SetPassThroughButtons`, interdit en combat : neutralisé sur nos mixins de repères (comme HereBeDragons). Pour les repères des fournisseurs de Blizzard (quêtes...), 1.9.2 : `GuardPinPools` enveloppe chaque réserve de `map.pinPools` (métatable `__newindex`) et saute `CheckMouseButtonPassthrough` en combat. Notre exécution est toujours teintée : le moteur relit des champs que notre code écrit (`targetScrollX/Y` du zoom progressif, etc.), `taint.log` d'un testeur du 2026-11-08.
+- Maj + clic sur le point de navigation du jeu (`WaypointLocationPinMixin:OnMouseClickAction`) appelle `CopyToClipboard`, protégée : bloquée depuis notre exécution teintée (Forever, 2026-11-30). 1.16.2 : `GuardPin` remplace `CopySlashCommandToClipboard` du repère par une fonction vide (le lien dans la discussion reste).
 - Les icônes de HereBeDragons n'ont qu'un parent : la carte du monde les reprend à son ouverture,
   nous les reprenons à l'image suivante de chaque modification et à sa fermeture.
 

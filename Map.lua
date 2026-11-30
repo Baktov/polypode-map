@@ -417,6 +417,13 @@ local function GuardPin(pin)
 		end
 		pin.polypodeGuarded = true
 	end
+	-- Maj + clic sur le point de navigation du jeu (WaypointLocationPinMixin) : lien dans le chat,
+	-- puis CopyToClipboard de la commande /way, fonction protégée bloquée depuis notre exécution
+	-- teintée (ADDON_ACTION_FORBIDDEN). La copie est sautée sur notre carte, le lien reste.
+	if pin and pin.CopySlashCommandToClipboard and not pin.polypodeNoClipboard then
+		pin.CopySlashCommandToClipboard = function() end
+		pin.polypodeNoClipboard = true
+	end
 end
 
 local function GuardPinPools(map)

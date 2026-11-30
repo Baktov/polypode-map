@@ -209,6 +209,7 @@ other language).*
 
 ## Version
 
+`1.16.2` : **Maj + clic** sur le point de navigation du jeu (épingle de la carte) : plus d'erreur « CopyToClipboard() » bloquée ; le lien part dans la discussion, la commande /way n'est plus copiée dans le presse-papiers depuis cette carte (fonction réservée au jeu, utilisable depuis la carte du monde).
 `1.16.1` : avec Polypode 2.35, ses menus passent par le menu de Polypode dans l'**interface manette** de Blizzard : plus de « Polypode a été bloqué à cause d'une action qui n'est utilisable que par l'IU de Blizzard » à leur fermeture. À la souris, rien ne change.
 `1.16.0` : **zones inexplorées** en bleuté (WoW Forever, données reprises de MapUtils) et **niveau des zones** dans l'en-tête, après le nom de la zone (deux options).
 `1.15.1` : un clic sur un repère (quête suivie, point TomTom...) ne lance plus de ping en plus, même quand la carte est très zoomée.
