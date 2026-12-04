@@ -469,6 +469,15 @@ local function CreateCanvas(parent)
 	Mixin(map, MapCanvasMixin)
 	map:OnLoad()
 	GuardPinPools(map)
+	-- Interface manette (WoW Forever) : à chaque image, MapCanvasMixin:OnUpdate appelle
+	-- UpdateGamepadCursor, qui « survole » (EnterMapPin : infobulle...) les repères situés sous le
+	-- curseur virtuel de la manette (SoftCursor, affiché dès qu'une fenêtre est pilotée à la
+	-- manette) et fait défiler la carte près de ses bords. Sur notre carte, ces survols partaient de
+	-- notre exécution teintée et teintaient l'état de la manette de Blizzard : la barre manette
+	-- voyait ensuite SetPreferredGamepadInteractTarget bloquée à chaque fenêtre (fiche de
+	-- personnage...), sans que la carte soit touchée (taint.log du 2026-12-04). Notre carte ne se
+	-- pilote pas à la manette : ce suivi est coupé (le survol à la souris reste celui des repères).
+	map.UpdateGamepadCursor = function() end
 	map:SetScript("OnUpdate", map.OnUpdate)
 	map:SetScript("OnEvent", map.OnEvent)
 	map:SetScript("OnHide", map.OnHide)
