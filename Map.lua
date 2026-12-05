@@ -105,7 +105,15 @@ function ns.RegisterPinPool(map, template, mixin)
 		pin:SetMouseClickEnabled(false)
 		return pin
 	end
-	local function Reset(_, pin)
+	local function Reset(_, pin, new)
+		-- Le pool remet aussi à zéro un repère tout juste créé (Pools.lua, Acquire : CallReset(object, new)),
+		-- avant que AcquirePin appelle son OnLoad : rien à libérer, et OnReleased y trouverait des champs
+		-- encore absents (ScaleAnimation du ping, 1.16.4).
+		if new then
+			pin:Hide()
+			pin:ClearAllPoints()
+			return
+		end
 		local owner = pin:GetMap()
 		if owner and owner.UnregisterPin then
 			owner:UnregisterPin(pin)

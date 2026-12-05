@@ -209,6 +209,7 @@ other language).*
 
 ## Version
 
+`1.16.4` : plus d'erreur Lua « attempt to index field 'ScaleAnimation' » au premier **clic sur la petite carte** (ping), quand son repère est créé.
 `1.16.3` : **interface manette** de Blizzard : plus de « Polypode_Map a été bloqué à cause d'une action qui n'est utilisable que par l'IU de Blizzard » (`SetPreferredGamepadInteractTarget`) en ouvrant la fiche de personnage ou une autre fenêtre, même sans toucher à la carte. Le curseur de la manette ne survole plus les repères de la petite carte et ne la fait plus défiler.
 `1.16.2` : **Maj + clic** sur le point de navigation du jeu (épingle de la carte) : plus d'erreur « CopyToClipboard() » bloquée ; le lien part dans la discussion, la commande /way n'est plus copiée dans le presse-papiers depuis cette carte (fonction réservée au jeu, utilisable depuis la carte du monde).
 `1.16.1` : avec Polypode 2.35, ses menus passent par le menu de Polypode dans l'**interface manette** de Blizzard : plus de « Polypode a été bloqué à cause d'une action qui n'est utilisable que par l'IU de Blizzard » à leur fermeture. À la souris, rien ne change.
