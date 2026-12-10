@@ -209,6 +209,7 @@ other language).*
 
 ## Version
 
+`1.17.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.
 `1.16.4` : plus d'erreur Lua « attempt to index field 'ScaleAnimation' » au premier **clic sur la petite carte** (ping), quand son repère est créé.
 `1.16.3` : **interface manette** de Blizzard : plus de « Polypode_Map a été bloqué à cause d'une action qui n'est utilisable que par l'IU de Blizzard » (`SetPreferredGamepadInteractTarget`) en ouvrant la fiche de personnage ou une autre fenêtre, même sans toucher à la carte. Le curseur de la manette ne survole plus les repères de la petite carte et ne la fait plus défiler.
 `1.16.2` : **Maj + clic** sur le point de navigation du jeu (épingle de la carte) : plus d'erreur « CopyToClipboard() » bloquée ; le lien part dans la discussion, la commande /way n'est plus copiée dans le presse-papiers depuis cette carte (fonction réservée au jeu, utilisable depuis la carte du monde).

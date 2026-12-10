@@ -66,6 +66,8 @@ Fusion de fiches (1.14.0) : `merge(de, vers)` de `P.RegisterCharacterData` (Memb
 
 ## Dépendances vers Polypode (API publique utilisée)
 
+`P.Font(nom)` (si présente, Polypode 2.36 : police du thème Polypode) : tous les noms d'objets de police du jeu (`CreateFontString`, `SetFontObject`) passent par la locale `Font = P.Font or function(name) return name end` de chaque fichier ; thème Polypode, objet de Polypode à la police choisie, changée à chaud ; sinon le nom tel quel.
+
 Polypode est **facultatif** depuis 1.12.0 (voir plus haut) : tout ce qui suit est appelé seulement
 s'il est là (gardes `if P.X then` dans `Map.lua`, `Members.lua` entier ignoré sans lui).
 

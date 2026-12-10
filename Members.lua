@@ -2,6 +2,7 @@
 
 local _, ns = ...
 local P = ns.P
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 local L = ns.L
 
 -- Sans Polypode (Map installé seul) : ni équipe ni messages, donc ni repères de personnages ni ping.
@@ -237,7 +238,7 @@ function MemberPinMixin:OnLoad()
 	self.Leader:SetAtlas("groupfinder-icon-leader")
 	self.Leader:SetSize(12, 8)
 	self.Leader:SetPoint("BOTTOM", self, "TOP", 0, 0)
-	self.Name = self:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	self.Name = self:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 	local font, size = self.Name:GetFont()
 	self.Name:SetFont(font, size, "OUTLINE")
 	self.Name:SetShadowOffset(0, 0)
@@ -408,7 +409,7 @@ function PingPinMixin:OnLoad()
 	self.Rotate:SetTexture("Interface\\Minimap\\UI-Minimap-Ping-Rotate")
 	self.Rotate:SetSize(56, 56)
 	self.Rotate:SetPoint("CENTER")
-	self.Label = self:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	self.Label = self:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	self.Label:SetPoint("TOP", self, "BOTTOM", 0, -2)
 
 	self.ScaleAnimation = self.Expand:CreateAnimationGroup()

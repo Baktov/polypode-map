@@ -2,6 +2,7 @@
 
 local ADDON_NAME, ns = ...
 local P = ns.P -- Polypode, ou table locale sans lui (Locale.lua)
+local Font = P.Font or function(name) return name end -- police du thème Polypode (Polypode 2.36)
 local L = ns.L
 
 -- Menu contextuel : celui de Polypode à la manette (P.ContextMenu, Polypode 2.35.0 : un menu de
@@ -826,10 +827,10 @@ local function Build()
 		GameTooltip:Hide()
 	end)
 
-	coordText = header:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	coordText = header:CreateFontString(nil, "OVERLAY", Font("GameFontHighlightSmall"))
 	coordText:SetPoint("RIGHT", lockButton, "LEFT", -4, 0)
 	coordText:SetJustifyH("RIGHT")
-	zoneText = header:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	zoneText = header:CreateFontString(nil, "OVERLAY", Font("GameFontNormalSmall"))
 	zoneText:SetPoint("LEFT", 5, 0)
 	zoneText:SetPoint("RIGHT", coordText, "LEFT", -6, 0)
 	zoneText:SetJustifyH("LEFT")
