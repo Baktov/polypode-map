@@ -1511,12 +1511,22 @@ function ns.TaintScan(step)
 	end
 	table.sort(found)
 	if not PolypodeMapDB then return #found end
+	-- Chronologie (step nil, toutes les 0,5 s) : enregistrée seulement si la liste a changé.
+	local signature = table.concat(found, "|")
+	if not step and signature == ns.taintLastSignature then return #found end
+	ns.taintLastSignature = signature
 	local log = PolypodeMapDB.taintScan or {}
 	PolypodeMapDB.taintScan = log
-	log[#log + 1] = { when = date("%H:%M:%S"), step = step, checks = checks, tainted = found }
-	while #log > 20 do table.remove(log, 1) end
+	log[#log + 1] = { when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000), step = step or "changement",
+		worldMap = WorldMapFrame and WorldMapFrame:IsShown() or false, checks = checks, tainted = found }
+	while #log > 40 do table.remove(log, 1) end
 	return #found
 end
+
+-- Relevé toutes les 0,5 s pendant le suivi (chronologie de l'apparition des teintes).
+C_Timer.NewTicker(0.5, function()
+	if ns.taintTrace then ns.TaintScan() end
+end)
 
 -- /poly map : bascule ; /poly map reset : carte recentrée ; taint : diagnostic.
 local function SlashMap(args)

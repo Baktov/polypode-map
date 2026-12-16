@@ -213,6 +213,8 @@ other language).*
 
 ## Version
 
+`1.17.8` : diagnostic `/pmap taint` : chronologie (relevé toutes les demi-secondes pendant le suivi, enregistré quand il change).
+
 `1.17.7` : diagnostic `/pmap taint` gardé d'une session à l'autre (relevé au chargement, puis à chaque gel et reprise de la carte) jusqu'à `/pmap taint off`.
 
 `1.17.6` : **interface manette** : suite de la 1.17.5, le survol d'un repère de quête de la petite carte (même la souris qui la quitte quand la carte du monde s'ouvre par-dessus) ne touche plus le journal de quêtes de la carte du monde ; l'infobulle de la quête (titre, type, temps restant, objectifs) reste.
