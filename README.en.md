@@ -40,7 +40,7 @@ size and layer (map lost). Right-click on the button or on the map header: optio
 left-click** on the button (Polypode window or module column of the floating bar): same as
 `/poly map reset`.
 
-`/pmap` (and `/pmap reset`) does the same, with or without Polypode. **Minimap button** (map icon,
+`/pmap` (and `/pmap reset`) does the same, with or without Polypode. `/pmap taint`: diagnostic record (fields of Blizzard's gamepad interface and Edit Mode "tainted" by an addon, saved for the author), no effect on the game. **Minimap button** (map icon,
 shown by default when Polypode is not installed, "Minimap button" option): left-click = show / hide,
 Shift + left-click = recenter, right-click = options, drag = move it around the minimap. On Retail,
 the map is also in the **addon compartment** (addons button of the minimap), with the same clicks.

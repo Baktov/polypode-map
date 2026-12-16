@@ -983,14 +983,18 @@ local function Build()
 			return
 		end
 		if paused then
+			if ns.taintTrace then ns.TaintScan("avant gel") end
 			Freeze()
+			if ns.taintTrace then ns.TaintScan("après gel") end
 		else
+			if ns.taintTrace then ns.TaintScan("avant reprise") end
 			Unfreeze()
 			canvas:GetScript("OnShow")(canvas)
 			ApplyPendingProviders()
 			if ns.OnBlizzardMapClosed then
 				ns.OnBlizzardMapClosed() -- icônes de HereBeDragons reprises (Plugins.lua)
 			end
+			if ns.taintTrace then ns.TaintScan("après reprise") end
 		end
 	end
 	-- Vérifié à chaque image par notre propre OnUpdate, jamais par HookScript sur la carte du monde :
@@ -1400,9 +1404,53 @@ function ns.ResetMap()
 	UpdateLockButton()
 end
 
--- /poly map : bascule ; /poly map reset : carte recentrée.
+-- Diagnostic de teinte (1.17.4) : quels champs des gestionnaires de la manette et du mode
+-- Édition de Blizzard sont teintés, et par quel addon (issecurevariable). /pmap taint : relevé
+-- immédiat, puis un relevé après chaque gel et chaque reprise de la carte (session) ; résultats
+-- dans PolypodeMapDB.taintScan (lisibles après /reload ou /quit).
+local TAINT_ROOTS = { "GamepadMode", "GamepadSharedUtility", "GamepadMainActionBarFrame",
+	"EditModeManagerFrame", "SmartNavigation", "POIButtonHighlightManager", "SoftCursor" }
+local TAINT_MAX_DEPTH, TAINT_MAX_CHECKS = 3, 30000
+
+function ns.TaintScan(step)
+	if not issecurevariable then return end
+	local found, seen, checks = {}, {}, 0
+	local function Scan(t, path, depth)
+		if seen[t] or checks > TAINT_MAX_CHECKS then return end
+		seen[t] = true
+		for k, v in pairs(t) do
+			checks = checks + 1
+			local kType = type(k)
+			if kType == "string" or kType == "number" or kType == "boolean" then
+				local ok, secure, by = pcall(issecurevariable, t, k)
+				local sub = path .. "." .. tostring(k)
+				if ok and not secure then found[#found + 1] = sub .. " = " .. tostring(by) end
+				if type(v) == "table" and depth < TAINT_MAX_DEPTH then
+					Scan(v, sub, depth + 1)
+				end
+			end
+		end
+	end
+	for _, name in ipairs(TAINT_ROOTS) do
+		local root = _G[name]
+		if type(root) == "table" then pcall(Scan, root, name, 0) end
+	end
+	table.sort(found)
+	if not PolypodeMapDB then return #found end
+	local log = PolypodeMapDB.taintScan or {}
+	PolypodeMapDB.taintScan = log
+	log[#log + 1] = { when = date("%H:%M:%S"), step = step, checks = checks, tainted = found }
+	while #log > 20 do table.remove(log, 1) end
+	return #found
+end
+
+-- /poly map : bascule ; /poly map reset : carte recentrée ; taint : diagnostic.
 local function SlashMap(args)
-	if args and args[1] and args[1]:lower() == "reset" then
+	if args and args[1] and args[1]:lower() == "taint" then
+		ns.taintTrace = true
+		local n = ns.TaintScan("commande") or 0
+		UIErrorsFrame:AddMessage(L["Polypode Map : %d champ(s) teinté(s) relevé(s)"]:format(n), 1, 0.82, 0)
+	elseif args and args[1] and args[1]:lower() == "reset" then
 		ns.ResetMap()
 	else
 		P.ToggleMap()
