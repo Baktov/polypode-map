@@ -213,6 +213,7 @@ other language).*
 
 ## Version
 
+`1.17.13` : diagnostic `/pmap taint` : bouton du journal de quêtes où la teinte apparaît, piles d'appels gardées à part.
 `1.17.12` : correctif de l'interface manette (WoW Forever) : les repères de quête de la petite carte ne teintent plus le journal de quêtes de la carte du monde, ce qui bloquait la manette à l'ouverture et à la fermeture de la carte du monde.
 `1.17.11` : diagnostic `/pmap taint` : variables globales teintées relevées, écoute à l'intérieur du journal de quêtes.
 `1.17.10` : diagnostic `/pmap taint` : pile d'appels notée quand la carte du monde ou son journal de quêtes reçoit un champ teinté.

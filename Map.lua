@@ -1601,6 +1601,16 @@ local TAINT_WATCH = {
 	{ "WorldMapFrame", "mapID" }, { "WorldMapFrame", "mapArtID" }, { "QuestMapFrame", "layoutIndex" },
 }
 local taintWatchDone = {}
+-- 1.17.13 : piles rangées à part (PolypodeMapDB.taintStacks, 30 dernières), la chronologie les
+-- poussait hors des 40 relevés.
+local function AddTaintStack(entry)
+	local log = PolypodeMapDB.taintStacks or {}
+	PolypodeMapDB.taintStacks = log
+	entry.when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000)
+	entry.stack = debugstack(4, 30, 0)
+	log[#log + 1] = entry
+	while #log > 30 do table.remove(log, 1) end
+end
 local function TaintWatchCheck(hookName)
 	if not PolypodeMapDB then return end
 	for i, w in ipairs(TAINT_WATCH) do
@@ -1609,14 +1619,39 @@ local function TaintWatchCheck(hookName)
 			local ok, secure, by = pcall(issecurevariable, t, w[2])
 			if ok and not secure and tostring(by):find("Polypode") then
 				taintWatchDone[i] = true
-				local log = PolypodeMapDB.taintScan or {}
-				PolypodeMapDB.taintScan = log
-				log[#log + 1] = { when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000),
-					step = "pile " .. hookName, field = w[1] .. "." .. w[2] .. " = " .. tostring(by),
-					stack = debugstack(3, 30, 0) }
-				while #log > 40 do table.remove(log, 1) end
+				AddTaintStack({ step = "pile " .. hookName, field = w[1] .. "." .. w[2] .. " = " .. tostring(by) })
 			end
 		end
+	end
+end
+
+-- 1.17.13 : à chaque mise à jour du journal de quêtes (ResetLayoutIndex), rang du premier bouton
+-- dont la pose (SetFrameLayoutIndex) laisse QuestMapFrame.layoutIndex teinté, avec sa quête.
+local layoutCount, layoutReported = 0, false
+local function LayoutTainted()
+	local ok, secure, by = pcall(issecurevariable, QuestMapFrame, "layoutIndex")
+	return ok and not secure, by
+end
+local function OnResetLayoutIndex()
+	layoutCount, layoutReported = 0, false
+	local tainted, by = LayoutTainted()
+	if tainted then
+		layoutReported = true
+		AddTaintStack({ step = "journal : remise à zéro teintée", field = tostring(by) })
+	end
+end
+local function OnSetFrameLayoutIndex(_, frame)
+	layoutCount = layoutCount + 1
+	if layoutReported then return end
+	local tainted, by = LayoutTainted()
+	if tainted then
+		layoutReported = true
+		local info = type(frame) == "table" and frame.info
+		AddTaintStack({ step = "journal : bouton " .. layoutCount, field = tostring(by),
+			questID = type(frame) == "table" and frame.questID or nil,
+			title = type(info) == "table" and info.title or nil,
+			isHeader = type(info) == "table" and info.isHeader or nil,
+			frameName = type(frame) == "table" and frame.GetDebugName and frame:GetDebugName() or nil })
 	end
 end
 local taintHooked = {}
@@ -1646,9 +1681,11 @@ function ns.InstallTaintWatch()
 	end
 	-- 1.17.11 : dans QuestLogQuests_Update, ResetLayoutIndex est la première écriture de
 	-- QuestMapFrame.layoutIndex (après la remise à zéro des réserves de boutons).
-	if QuestMapFrame then
-		Hook(QuestMapFrame, "QuestMapFrame", "ResetLayoutIndex")
-		Hook(QuestMapFrame, "QuestMapFrame", "SetFrameLayoutIndex")
+	if QuestMapFrame and not taintHooked.layout and type(QuestMapFrame.ResetLayoutIndex) == "function"
+		and type(QuestMapFrame.SetFrameLayoutIndex) == "function" then
+		taintHooked.layout = true
+		hooksecurefunc(QuestMapFrame, "ResetLayoutIndex", OnResetLayoutIndex)
+		hooksecurefunc(QuestMapFrame, "SetFrameLayoutIndex", OnSetFrameLayoutIndex)
 	end
 end
 
