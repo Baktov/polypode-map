@@ -1521,7 +1521,17 @@ end
 -- /poly map : bascule ; /poly map reset : carte recentrée ; taint : diagnostic.
 local function SlashMap(args)
 	if args and args[1] and args[1]:lower() == "taint" then
+		-- Suivi gardé d'une session à l'autre (PolypodeMapDB.taintTrace) : une commande tapée dans la
+		-- discussion teinte à elle seule la gestion de la manette (fermeture de la discussion depuis
+		-- l'exécution de la commande) ; l'essai se fait donc après un /reload, sans rien taper.
+		-- /pmap taint off : suivi arrêté.
+		if args[2] and args[2]:lower() == "off" then
+			ns.taintTrace = false
+			if PolypodeMapDB then PolypodeMapDB.taintTrace = nil end
+			return
+		end
 		ns.taintTrace = true
+		if PolypodeMapDB then PolypodeMapDB.taintTrace = true end
 		local n = ns.TaintScan("commande") or 0
 		UIErrorsFrame:AddMessage(L["Polypode Map : %d champ(s) teinté(s) relevé(s)"]:format(n), 1, 0.82, 0)
 	elseif args and args[1] and args[1]:lower() == "reset" then
@@ -1585,9 +1595,13 @@ events:SetScript("OnEvent", function(_, event, addonName)
 			if ns.OnSettingsLoaded then
 				ns.OnSettingsLoaded(isNew)
 			end
+			ns.taintTrace = PolypodeMapDB.taintTrace == true
 		end
 	elseif event == "PLAYER_LOGIN" then
 		C_Timer.After(0, BuildSettingsPanel) -- Polypode crée P.optionsCategory à son PLAYER_LOGIN
+		if ns.taintTrace then
+			C_Timer.After(3, function() ns.TaintScan("chargement") end)
+		end
 		if Settings_().shown then
 			P.ToggleMap(true)
 		end

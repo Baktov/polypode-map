@@ -41,7 +41,7 @@ Le bouton **Map** (barre de titre de la fenêtre Polypode, clic gauche) ou `/pol
 options. **Maj + clic gauche** sur le bouton (fenêtre Polypode ou colonne des modules de la barre
 flottante) : même effet que `/poly map reset`.
 
-`/pmap` (et `/pmap reset`) fait la même chose, avec ou sans Polypode. `/pmap taint` : relevé de diagnostic (champs de l'interface manette et du mode Édition de Blizzard « teintés » par un addon, enregistrés pour l'auteur), sans effet sur le jeu. **Bouton de la minicarte**
+`/pmap` (et `/pmap reset`) fait la même chose, avec ou sans Polypode. `/pmap taint` : relevé de diagnostic (champs de l'interface manette et du mode Édition de Blizzard « teintés » par un addon, enregistrés pour l'auteur, suivi gardé après un `/reload` jusqu'à `/pmap taint off`), sans effet sur le jeu. **Bouton de la minicarte**
 (icône de carte, affiché par défaut quand Polypode n'est pas installé, option « Bouton de la
 minicarte ») : clic gauche = afficher / masquer, Maj + clic gauche = recentrer, clic droit =
 options, glisser = le déplacer autour de la minicarte. Sur Retail, la carte figure aussi dans le
@@ -212,6 +212,8 @@ other language).*
 ---
 
 ## Version
+
+`1.17.7` : diagnostic `/pmap taint` gardé d'une session à l'autre (relevé au chargement, puis à chaque gel et reprise de la carte) jusqu'à `/pmap taint off`.
 
 `1.17.6` : **interface manette** : suite de la 1.17.5, le survol d'un repère de quête de la petite carte (même la souris qui la quitte quand la carte du monde s'ouvre par-dessus) ne touche plus le journal de quêtes de la carte du monde ; l'infobulle de la quête (titre, type, temps restant, objectifs) reste.
 
