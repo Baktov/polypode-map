@@ -213,6 +213,8 @@ other language).*
 
 ## Version
 
+`1.17.6` : **interface manette** : suite de la 1.17.5, le survol d'un repère de quête de la petite carte (même la souris qui la quitte quand la carte du monde s'ouvre par-dessus) ne touche plus le journal de quêtes de la carte du monde ; l'infobulle de la quête (titre, type, temps restant, objectifs) reste.
+
 `1.17.5` : **interface manette** : plus de « Polypode_Map a tenté d'appeler la fonction protégée SetPreferredGamepadInteractTarget » à l'ouverture et à la fermeture de la **carte du monde** (les repères de quête retirés de la petite carte faisaient redessiner le journal de quêtes de la carte du monde).
 
 `1.17.4` : commande de diagnostic `/pmap taint` (relevé des champs teintés de l'interface manette et du mode Édition, après chaque gel et reprise de la carte), pour trouver la cause de l'erreur SetPreferredGamepadInteractTarget restante.

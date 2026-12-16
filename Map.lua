@@ -423,8 +423,66 @@ end
 -- zoom, défilement) : en combat, chaque repère ajouté par un fournisseur de Blizzard (quêtes...)
 -- déclenchait une action bloquée. Chaque réserve de repères est enveloppée à sa création : en combat,
 -- le réglage du clic droit traversant est sauté (nos propres repères l'ignorent déjà).
+-- Survol d'un repère de quête (QuestPinMixin:OnMouseEnter / OnMouseLeave) : en plus de l'infobulle,
+-- POIButtonHighlightManager et EventRegistry « MapCanvas.QuestPin.OnEnter / OnLeave », auxquels le
+-- journal de quêtes de la carte du monde répond (QuestLogQuests_Update, surbrillance). Depuis notre
+-- exécution teintée, ses boutons étaient réécrits teintés (ne serait-ce que par la sortie de la
+-- souris quand la carte du monde s'ouvre par-dessus), puis la navigation manette les reprenait :
+-- SetPreferredGamepadInteractTarget bloquée (relevé /pmap taint du 2026-12-16). Sur notre carte :
+-- l'infobulle seule (titre, type, temps restant, objectifs).
+local function QuestPinEnter(self)
+	local questID = self.GetQuestID and self:GetQuestID()
+	if not questID then return end
+	local title = C_QuestLog.GetTitleForQuestID(questID)
+	if title and SetQuestTitleLevelAndDifficultyColor then
+		title = SetQuestTitleLevelAndDifficultyColor(questID, title)
+	end
+	GameTooltip:SetOwner(self, "ANCHOR_CURSOR_RIGHT", 5, 2)
+	GameTooltip:SetText(title or "")
+	pcall(function()
+		if QuestUtils_AddQuestTypeToTooltip then
+			QuestUtils_AddQuestTypeToTooltip(GameTooltip, questID, NORMAL_FONT_COLOR)
+		end
+		if GameTooltip_CheckAddQuestTimeToTooltip then
+			GameTooltip_CheckAddQuestTimeToTooltip(GameTooltip, questID)
+		end
+		local logIndex = C_QuestLog.GetLogIndexForQuestID(questID)
+		if logIndex and GetNumQuestLeaderBoards then
+			for i = 1, GetNumQuestLeaderBoards(logIndex) do
+				local text, _, finished = GetQuestLogLeaderBoard(i, logIndex)
+				if text and not finished then
+					GameTooltip:AddLine(QUEST_DASH .. text, 1, 1, 1, true)
+				end
+			end
+		end
+	end)
+	GameTooltip:Show()
+end
+
+local function QuestPinLeave(self)
+	if GameTooltip:GetOwner() == self then
+		GameTooltip:Hide()
+	end
+end
+
+local function NoOp() end
+
 local function GuardPin(pin)
-	local check = pin and not pin.polypodeGuarded and pin.CheckMouseButtonPassthrough
+	if not pin then return end
+	-- Avant AcquirePin, qui pose les scripts OnEnter / OnLeave depuis pin.OnMouseEnter / OnMouseLeave,
+	-- et avant OnAcquired (UpdateTooltip = self.OnMouseEnter).
+	if pin.polypodeQuestHover or (QuestPinMixin and pin.OnMouseEnter == QuestPinMixin.OnMouseEnter) then
+		pin.OnMouseEnter = QuestPinEnter
+		pin.OnMouseLeave = QuestPinLeave
+		pin.UpdateTooltip = QuestPinEnter
+		pin.polypodeQuestHover = true
+	end
+	-- Légende de la carte du monde (EventRegistry « MapLegendPinOnEnter / OnLeave ») : sans objet ici.
+	if pin.OnLegendPinMouseEnter then
+		pin.OnLegendPinMouseEnter = NoOp
+		pin.OnLegendPinMouseLeave = NoOp
+	end
+	local check = not pin.polypodeGuarded and pin.CheckMouseButtonPassthrough
 	if check then
 		pin.CheckMouseButtonPassthrough = function(self, ...)
 			if not InCombatLockdown() then
