@@ -225,6 +225,219 @@ local function AddQuestWithoutCache(self, questID, x, y, frameLevelOffset, isWay
 	return pin
 end
 
+-- Caches communs des cartes (SharedMapPoiTemplates.lua : questCache, taskCache, areaPOICache,
+-- remplis par GetQuestsOnMapCached / GetTasksOnMapCached / GetAreaPOIsForPlayerByMapIDCached, vidés
+-- par ClearCachedActivitiesForPlayer, qui remplace ces tables). Vidés par notre moteur (OnUpdate,
+-- OnShow, OnMapChanged) ou remplis par nos fournisseurs, ils étaient teintés ; les fournisseurs de la
+-- carte du monde les relisent même carte fermée (QuestDataProviderMixin garde son rappel
+-- « Supertracking.OnChanged » après OnHide) : en combat, au changement de quête suivie,
+-- SetPassThroughButtons bloquée sur un repère de quête de la carte du monde (WoW Forever,
+-- 2026-12-17, 1.17.15). Notre carte n'y touche plus : nos fournisseurs lisent les fonctions du jeu
+-- directement (copies ci-dessous, identiques sur Retail et Forever), notre moteur ne vide plus rien.
+local function TasksOnMap(mapID) -- GetTasksOnMapCached sans cache (avec AddIndicatorQuestsToTasks)
+	local tasks = C_TaskQuest.GetQuestsOnMap(mapID)
+	local questsOnMap = C_QuestLog.GetQuestsOnMap(mapID)
+	if questsOnMap then
+		for _, info in ipairs(questsOnMap) do
+			if info.isMapIndicatorQuest and (info.type ~= Enum.QuestTagType.Islands
+				or (ShouldShowIslandsWeeklyPOI and ShouldShowIslandsWeeklyPOI())) then
+				info.inProgress = true
+				info.numObjectives = C_QuestLog.GetNumQuestObjectives(info.questID)
+				info.mapID = mapID
+				info.isQuestStart = false
+				info.isDaily = false
+				info.isCombatAllyQuest = false
+				info.isMeta = false
+				tasks = tasks or {}
+				table.insert(tasks, info)
+			end
+		end
+	end
+	return tasks
+end
+
+-- Copie de QuestDataProviderMixin:RefreshAllData (C_QuestLog.GetQuestsOnMap au lieu du cache).
+local function QuestRefreshAllData(self, fromOnShow)
+	self:RemoveAllData()
+	local mapID = self:GetMap():GetMapID()
+	if not mapID or not GetCVarBool("questPOI") then
+		return
+	end
+	local pinsToQuantize = {}
+	local mapInfo = C_Map.GetMapInfo(mapID)
+	local questsOnMap = C_QuestLog.GetQuestsOnMap(mapID)
+	local doesMapShowTaskObjectives = C_TaskQuest.DoesMapShowTaskQuestObjectives(mapID)
+	local function CheckAddQuest(questID, x, y, isMapIndicatorQuest, frameLevelOffset, isWaypoint)
+		if self:ShouldShowQuest(questID, mapInfo.mapType, doesMapShowTaskObjectives, isMapIndicatorQuest) then
+			table.insert(pinsToQuantize, self:AddQuest(questID, x, y, frameLevelOffset, isWaypoint))
+		end
+	end
+	if questsOnMap then
+		for i, info in ipairs(questsOnMap) do
+			CheckAddQuest(info.questID, info.x, info.y, info.isMapIndicatorQuest, i)
+		end
+	end
+	local waypointQuestID = QuestMapFrame_GetFocusedQuestID() or C_SuperTrack.GetSuperTrackedQuestID()
+	if waypointQuestID then
+		local x, y = C_QuestLog.GetNextWaypointForMap(waypointQuestID, mapID)
+		if x and y then
+			CheckAddQuest(waypointQuestID, x, y, false, questsOnMap and (#questsOnMap + 1) or 0, true)
+		end
+	end
+	self.poiQuantizer:ClearAndQuantize(pinsToQuantize)
+	for _, pin in pairs(pinsToQuantize) do
+		pin:SetPosition(pin.quantizedX or pin.normalizedX, pin.quantizedY or pin.normalizedY)
+	end
+	self:UpdatePing()
+end
+
+-- Copie de AreaPOIDataProviderMixin:RefreshAllData.
+local function AreaPOIRefreshAllData(self, fromOnShow)
+	self:RemoveAllData()
+	local mapID = self:GetMap():GetMapID()
+	for _, areaPoiID in ipairs(C_AreaPoiInfo.GetAreaPOIForMap(mapID) or {}) do
+		local poiInfo = C_AreaPoiInfo.GetAreaPOIInfo(mapID, areaPoiID)
+		if poiInfo then
+			poiInfo.dataProvider = self
+			self:GetMap():AcquirePin(self:GetPinTemplate(), poiInfo)
+		end
+	end
+end
+
+-- Copie de BonusObjectiveDataProviderMixin:RefreshAllData.
+local function BonusRefreshAllData(self, fromOnShow)
+	self:RemoveAllData()
+	local mapID = self:GetMap():GetMapID()
+	if not mapID or self.hidePins then
+		return
+	end
+	local taskInfo = TasksOnMap(mapID)
+	if taskInfo and #taskInfo > 0 then
+		self:CancelCallbacks()
+		self.cancelCallbacks = {}
+		for _, info in ipairs(taskInfo) do
+			local callback = QuestEventListener:AddCancelableCallback(info.questID, function()
+				if MapUtil.ShouldShowTask(mapID, info) then
+					local pinTemplate = self:GetPinTemplateFromTask(info)
+					if pinTemplate then
+						info.dataProvider = self
+						self:GetMap():AcquirePin(pinTemplate, info)
+					end
+				end
+			end)
+			tinsert(self.cancelCallbacks, callback)
+		end
+	end
+end
+
+-- Copie de WorldQuestDataProviderMixin:RefreshAllData, suivie de la partie propre à
+-- WorldMap_WorldQuestDataProviderMixin (regroupement des repères).
+local function WorldQuestRefreshAllData(self, fromOnShow)
+	local pinsToRemove = {}
+	for questID in pairs(self.activePins) do
+		pinsToRemove[questID] = true
+	end
+	local taskInfo
+	local mapCanvas = self:GetMap()
+	local mapID = mapCanvas:GetMapID()
+	if mapID then
+		taskInfo = TasksOnMap(mapID)
+		self.matchWorldMapFilters = MapUtil.MapShouldShowWorldQuestFilters(mapID)
+	end
+	if taskInfo and GetCVarBool("questPOIWQ") then
+		for _, info in ipairs(taskInfo) do
+			if self:ShouldMapShowQuest(mapID, info) or self:ShouldShowQuest(info) and HaveQuestData(info.questID) then
+				if QuestUtils_IsQuestWorldQuest(info.questID) or info.isMapIndicatorQuest then
+					if self:DoesWorldQuestInfoPassFilters(info) then
+						pinsToRemove[info.questID] = nil
+						local pin = self.activePins[info.questID]
+						if pin then
+							pin:RefreshVisuals()
+							pin.numObjectives = info.numObjectives
+							pin:SetPosition(info.x, info.y)
+							pin:AddIconWidgets()
+						else
+							self.activePins[info.questID] = self:AddWorldQuest(info)
+						end
+					end
+				end
+			end
+		end
+	end
+	for questID in pairs(pinsToRemove) do
+		mapCanvas:RemovePin(self.activePins[questID])
+		self.activePins[questID] = nil
+	end
+	self:UpdatePing()
+	mapCanvas:TriggerEvent("WorldQuestsUpdate", mapCanvas:GetNumActivePinsByTemplate(self:GetPinTemplate()))
+	-- WorldMap_WorldQuestDataProviderMixin:RefreshAllData
+	if self.poiQuantizer then
+		self.poiQuantizer:ClearAndQuantize(self.activePins)
+		for _, pin in pairs(self.activePins) do
+			pin:SetPosition(pin.quantizedX or pin.normalizedX, pin.quantizedY or pin.normalizedY)
+		end
+	end
+end
+
+-- Offres de quête tirées des tâches (QuestOfferDataProviderMixin:AddTaskInfoToQuestOffers et ses
+-- fonctions locales : questOfferPinData, InitializeCommonQuestOfferData, CreateQuestOfferFromTaskInfo,
+-- CheckAddOffer).
+local function OfferPinData()
+	local classification = Enum.QuestClassification
+	return {
+		[classification.Normal] = { level = 1, atlas = "QuestNormal" },
+		[classification.Questline] = { level = 1, atlas = "QuestNormal" },
+		[classification.Recurring] = { level = 2, atlas = "UI-QuestPoiRecurring-QuestBang" },
+		[classification.Meta] = { level = 3, atlas = "quest-wrapper-available" },
+		[classification.Calling] = { level = 4, atlas = "Quest-DailyCampaign-Available" },
+		[classification.Campaign] = { level = 5, atlas = "Quest-Campaign-Available" },
+		[classification.Legendary] = { level = 6, atlas = "UI-QuestPoiLegendary-QuestBang" },
+		[classification.Important] = { level = 7, atlas = "importantavailablequesticon" },
+	}
+end
+local offerPinData
+
+local function OfferAddTaskInfo(self, questOffers, mapID)
+	offerPinData = offerPinData or OfferPinData()
+	local taskInfo = TasksOnMap(mapID)
+	if not taskInfo then
+		return
+	end
+	for _, info in ipairs(taskInfo) do
+		local questClassification = C_QuestInfoSystem.GetQuestClassification(info.questID)
+		local pinData = offerPinData[questClassification]
+		if pinData and not questOffers[info.questID] then
+			info.questClassification = questClassification
+			info.pinLevel = pinData.level
+			info.questIcon = pinData.atlas
+			info.pinAlpha = info.isHidden and 0.5 or 1 -- avant isHidden, comme chez Blizzard
+			info.questLineName = nil
+			local title = C_TaskQuest.GetQuestInfoByQuestID(info.questID)
+			info.questName = title
+			info.questLineID = nil
+			info.isHidden = C_QuestLog.IsQuestTrivial(info.questID)
+			info.isLegendary = questClassification == Enum.QuestClassification.Legendary
+			info.isCampaign = false
+			info.isImportant = questClassification == Enum.QuestClassification.Important
+			info.isAccountCompleted = C_QuestLog.IsQuestFlaggedCompletedOnAccount(info.questID)
+			info.floorLocation = Enum.QuestLineFloorLocation.Same
+			info.isLocalStory = false
+			questOffers[info.questID] = info
+		end
+	end
+end
+
+-- [mixin] = { [méthode d'origine] = copie } : remplacée seulement si le fournisseur a bien la
+-- méthode d'origine (Blizzard_WorldMap peut manquer : WorldMap_WorldQuestDataProviderMixin chargé à la
+-- demande sur Retail ; une version différente garde la fonction de Blizzard).
+local CACHE_FREE_METHODS = {
+	QuestDataProviderMixin = { RefreshAllData = QuestRefreshAllData },
+	AreaPOIDataProviderMixin = { RefreshAllData = AreaPOIRefreshAllData },
+	BonusObjectiveDataProviderMixin = { RefreshAllData = BonusRefreshAllData },
+	WorldMap_WorldQuestDataProviderMixin = { RefreshAllData = WorldQuestRefreshAllData },
+	QuestOfferDataProviderMixin = { AddTaskInfoToQuestOffers = OfferAddTaskInfo },
+}
+
 local function CreateProvider(mixinName)
 	local mixin = _G[mixinName]
 	if type(mixin) ~= "table" then
@@ -235,6 +448,13 @@ local function CreateProvider(mixinName)
 	if provider and mixinName == "QuestDataProviderMixin" and POIButtonUtil and POIButtonUtil.Style
 		and provider.AddQuest then
 		provider.AddQuest = AddQuestWithoutCache
+	end
+	if provider and CACHE_FREE_METHODS[mixinName] then
+		for method, copy in pairs(CACHE_FREE_METHODS[mixinName]) do
+			if type(provider[method]) == "function" then
+				provider[method] = copy
+			end
+		end
 	end
 	return provider
 end
@@ -627,6 +847,29 @@ local function CreateCanvas(parent)
 			self:SetPinSuppressionDirty()
 		end
 	end
+	-- Caches communs des cartes (voir TasksOnMap) : copies de MapCanvasMixin:OnUpdate, OnShow et
+	-- OnMapChanged sans ClearCachedActivitiesForPlayer, qui remplaçait ces caches depuis notre
+	-- exécution teintée (nos fournisseurs ne s'en servent plus).
+	local function ProviderShow(provider)
+		provider:OnShow()
+	end
+	local function ProviderMapChanged(provider)
+		provider:OnMapChanged()
+	end
+	map.OnUpdate = function(self)
+		self:UpdatePinSuppression()
+		self:UpdatePinNudging()
+		self:ProcessCursorHandlers()
+		self:RunDataProviderOnUpdate()
+	end
+	map.OnShow = function(self)
+		self:RefreshAll(true)
+		secureexecuterange(self.dataProviders, ProviderShow)
+		self:RegisterEvent("HANDLE_UI_ACTION")
+	end
+	map.OnMapChanged = function(self)
+		secureexecuterange(self.dataProviders, ProviderMapChanged)
+	end
 	map:SetScript("OnUpdate", map.OnUpdate)
 	map:SetScript("OnEvent", map.OnEvent)
 	map:SetScript("OnHide", map.OnHide)
@@ -635,7 +878,7 @@ local function CreateCanvas(parent)
 		if mapID then
 			self:SetMapID(mapID)
 		end
-		MapCanvasMixin.OnShow(self)
+		self:OnShow()
 		ApplyZoom()
 	end)
 
@@ -1051,7 +1294,8 @@ local function Build()
 	-- quêtes, expéditions, points d'intérêt), que nos fournisseurs remplissent ensuite. Faits depuis
 	-- notre exécution teintée, ces caches teintaient la carte du monde qui les relisait : en combat,
 	-- SetPassThroughButtons bloquée sur ses repères de quête (WoW Forever, 2026-12-16). Figée, notre
-	-- carte ne les touche plus et la carte du monde les refait elle-même.
+	-- carte ne les touche plus et la carte du monde les refait elle-même. Depuis 1.17.15, notre carte
+	-- n'y touche plus du tout (voir TasksOnMap) ; le gel reste pour les autres réserves communes.
 	-- Gel : la partie « masquage » du moteur (MapCanvasMixin.OnHide : événements, minuteurs et
 	-- rappels des fournisseurs coupés, leurs repères restent affichés), plus de OnUpdate ni de
 	-- OnEvent, repères insensibles à la souris (un clic sur une quête changerait le suivi depuis

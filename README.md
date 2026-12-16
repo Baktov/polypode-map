@@ -213,6 +213,7 @@ other language).*
 
 ## Version
 
+`1.17.15` : plus d'erreur `SetPassThroughButtons` sur les repères de quête de la carte du monde en combat, au changement de quête suivie, carte du monde fermée : notre carte ne vide ni ne remplit plus les caches communs des cartes de Blizzard (quêtes, expéditions, points d'intérêt).
 `1.17.14` : diagnostic `/pmap taint` retiré (relevés enregistrés effacés au chargement).
 `1.17.13` : diagnostic `/pmap taint` : bouton du journal de quêtes où la teinte apparaît, piles d'appels gardées à part.
 `1.17.12` : correctif de l'interface manette (WoW Forever) : les repères de quête de la petite carte ne teintent plus le journal de quêtes de la carte du monde, ce qui bloquait la manette à l'ouverture et à la fermeture de la carte du monde.
