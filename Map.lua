@@ -175,13 +175,68 @@ local PROVIDER_GROUPS = {
 	},
 }
 
+-- QuestCache (Blizzard_ObjectAPI) : réserve d'objets de quête commune à toute l'interface, créés au
+-- premier QuestCache:Get(questID) puis gardés. Appelé depuis notre exécution teintée (style des
+-- repères de quête : POIButtonUtil.GetStyle, POIButtonMixin:GetQuestClassification), il créait des
+-- objets teintés, que le journal de quêtes de la carte du monde relisait (QuestLogQuests_Update →
+-- POIButtonUtil.GetStyle) : boutons du journal teintés, puis navigation manette, et
+-- SetPreferredGamepadInteractTarget bloquée à l'ouverture et à la fermeture de la carte du monde
+-- (relevé /pmap taint du 2026-12-16, 1.17.12). Sur notre carte, mêmes valeurs lues directement.
+local function QuestStyle(questID)
+	local style = POIButtonUtil.Style
+	if C_QuestLog.IsComplete(questID) then
+		return style.QuestComplete
+	elseif C_QuestLog.IsQuestDisabledForSession and C_QuestLog.IsQuestDisabledForSession(questID) then
+		return style.QuestDisabled
+	end
+	return style.QuestInProgress
+end
+
+local function QuestClassification(self)
+	local questID = self.GetQuestID and self:GetQuestID()
+	if questID and C_QuestInfoSystem and C_QuestInfoSystem.GetQuestClassification then
+		return C_QuestInfoSystem.GetQuestClassification(questID)
+	end
+	return nil
+end
+
+-- Copie de QuestDataProviderMixin:AddQuest, style par QuestStyle au lieu de POIButtonUtil.GetStyle.
+local function AddQuestWithoutCache(self, questID, x, y, frameLevelOffset, isWaypoint)
+	local pin = self:GetMap():AcquirePin(self:GetPinTemplate())
+	pin:SetQuestID(questID)
+	pin.dataProvider = self
+	local isSuperTracked = questID == C_SuperTrack.GetSuperTrackedQuestID()
+	pin.isSuperTracked = isSuperTracked
+	if isSuperTracked then
+		pin:UseFrameLevelType("PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST")
+	else
+		pin:UseFrameLevelType("PIN_FRAME_LEVEL_ACTIVE_QUEST", frameLevelOffset)
+	end
+	pin.Display:ClearAllPoints()
+	pin.Display:SetPoint("CENTER")
+	pin:SetSelected(isSuperTracked)
+	pin:SetStyle(isWaypoint and POIButtonUtil.Style.Waypoint or QuestStyle(questID))
+	pin:UpdateButtonStyle()
+	pin:EvaluateManagedHighlight()
+	if MapPinHighlight_CheckHighlightPin then
+		MapPinHighlight_CheckHighlightPin(pin:GetHighlightType(), pin, pin.NormalTexture)
+	end
+	pin:SetPosition(x, y)
+	return pin
+end
+
 local function CreateProvider(mixinName)
 	local mixin = _G[mixinName]
 	if type(mixin) ~= "table" then
 		return nil
 	end
 	local ok, provider = pcall(CreateFromMixins, mixin)
-	return ok and provider or nil
+	provider = ok and provider or nil
+	if provider and mixinName == "QuestDataProviderMixin" and POIButtonUtil and POIButtonUtil.Style
+		and provider.AddQuest then
+		provider.AddQuest = AddQuestWithoutCache
+	end
+	return provider
 end
 
 local function CreateWorldQuestProvider()
@@ -476,6 +531,10 @@ local function GuardPin(pin)
 		pin.OnMouseLeave = QuestPinLeave
 		pin.UpdateTooltip = QuestPinEnter
 		pin.polypodeQuestHover = true
+	end
+	-- Catégorie de la quête (style du repère) lue sans QuestCache (voir QuestStyle, 1.17.12).
+	if POIButtonMixin and pin.GetQuestClassification == POIButtonMixin.GetQuestClassification then
+		pin.GetQuestClassification = QuestClassification
 	end
 	-- Légende de la carte du monde (EventRegistry « MapLegendPinOnEnter / OnLeave ») : sans objet ici.
 	if pin.OnLegendPinMouseEnter then
@@ -1484,7 +1543,7 @@ end
 -- dans PolypodeMapDB.taintScan (lisibles après /reload ou /quit).
 local TAINT_ROOTS = { "GamepadMode", "GamepadSharedUtility", "GamepadMainActionBarFrame",
 	"EditModeManagerFrame", "SmartNavigation", "POIButtonHighlightManager", "SoftCursor",
-	"WorldMapFrame", "QuestMapFrame", "QuestScrollFrame", "UIPanelWindows", "MapUtil" }
+	"WorldMapFrame", "QuestMapFrame", "QuestScrollFrame", "UIPanelWindows", "MapUtil", "QuestCache" }
 local TAINT_MAX_DEPTH, TAINT_MAX_CHECKS = 3, 80000
 
 function ns.TaintScan(step)
