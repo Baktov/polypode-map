@@ -213,6 +213,7 @@ other language).*
 
 ## Version
 
+`1.17.3` : **interface manette** : plus de « Polypode_Map a tenté d'appeler la fonction protégée SetPreferredGamepadInteractTarget » en **fermant la carte du monde** (effet de bord de la 1.17.1).
 `1.17.2` : pendant que la carte du monde est ouverte, la petite carte est **figée** sur sa dernière image au lieu d'être vide ; elle reprend à la fermeture.
 `1.17.1` : plus d'erreur « Polypode_Map a tenté d'appeler la fonction protégée SetPassThroughButtons » en ouvrant la **carte du monde en combat** : la petite carte est mise en pause (vide) tant que la carte du monde ou la carte de vol est ouverte.
 `1.17.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.

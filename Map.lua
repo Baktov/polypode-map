@@ -988,31 +988,25 @@ local function Build()
 			Unfreeze()
 			canvas:GetScript("OnShow")(canvas)
 			ApplyPendingProviders()
-		end
-	end
-	-- Tout de suite à l'ouverture et à la fermeture (cartes déjà chargées), sinon au tic suivant.
-	local hookedMaps = {}
-	local function HookBlizzardMaps()
-		for _, name in ipairs(BLIZZARD_MAPS) do
-			local other = _G[name]
-			if not hookedMaps[name] and type(other) == "table" and other.HookScript then
-				other:HookScript("OnShow", UpdateBlizzardMapPause)
-				other:HookScript("OnHide", UpdateBlizzardMapPause)
-				hookedMaps[name] = true
+			if ns.OnBlizzardMapClosed then
+				ns.OnBlizzardMapClosed() -- icônes de HereBeDragons reprises (Plugins.lua)
 			end
 		end
 	end
-	HookBlizzardMaps()
+	-- Vérifié à chaque image par notre propre OnUpdate, jamais par HookScript sur la carte du monde :
+	-- une accroche s'exécute au milieu du code de Blizzard (ouverture / fermeture de la fenêtre) et
+	-- teinte la suite. En 1.17.1, à la fermeture, la gestion de la manette qui suivait
+	-- (FrameControlsManager → barre d'actions de la manette) voyait SetPreferredGamepadInteractTarget
+	-- refusée (Forever, 2026-12-16).
 
 	-- Survol, coordonnées et suivi du joueur.
 	local elapsedTick, elapsedFollow = 0, 0
 	frame:SetScript("OnUpdate", function(_, elapsed)
+		UpdateBlizzardMapPause()
 		elapsedTick = elapsedTick + elapsed
 		if elapsedTick < TICK then
 			return
 		end
-		HookBlizzardMaps()
-		UpdateBlizzardMapPause()
 		elapsedFollow = elapsedFollow + elapsedTick
 		elapsedTick = 0
 		local isOver = frame:IsMouseOver()

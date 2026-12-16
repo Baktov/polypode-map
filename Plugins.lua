@@ -54,9 +54,9 @@ local function SetupHereBeDragons(map)
 			hooksecurefunc(pins.worldmapProvider, method, RefreshSoon)
 		end
 	end
-	if WorldMapFrame then
-		WorldMapFrame:HookScript("OnHide", RefreshSoon)
-	end
+	-- Fermeture de la carte du monde : signalée par la reprise de notre carte (Map.lua), pas par
+	-- HookScript sur WorldMapFrame, qui teinterait le code de Blizzard exécuté après (1.17.3).
+	ns.OnBlizzardMapClosed = RefreshSoon
 	map:HookScript("OnShow", RefreshSoon)
 
 	hbdFactory = function()
