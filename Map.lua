@@ -1524,6 +1524,59 @@ function ns.TaintScan(step)
 	return #found
 end
 
+-- Pile d'appels (1.17.10) : accroches (hooksecurefunc, suivi actif seulement) sur les fonctions
+-- de Blizzard qui écrivent les champs teintés à l'ouverture de la carte du monde. Après chacune,
+-- le premier champ surveillé devenu teinté par Polypode est noté avec la pile d'appels
+-- (debugstack) : on voit quel code l'a écrit et qui l'a appelé.
+local TAINT_WATCH = {
+	{ "WorldMapFrame", "mapID" }, { "WorldMapFrame", "mapArtID" }, { "QuestMapFrame", "layoutIndex" },
+}
+local taintWatchDone = {}
+local function TaintWatchCheck(hookName)
+	if not PolypodeMapDB then return end
+	for i, w in ipairs(TAINT_WATCH) do
+		local t = _G[w[1]]
+		if not taintWatchDone[i] and type(t) == "table" then
+			local ok, secure, by = pcall(issecurevariable, t, w[2])
+			if ok and not secure and tostring(by):find("Polypode") then
+				taintWatchDone[i] = true
+				local log = PolypodeMapDB.taintScan or {}
+				PolypodeMapDB.taintScan = log
+				log[#log + 1] = { when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000),
+					step = "pile " .. hookName, field = w[1] .. "." .. w[2] .. " = " .. tostring(by),
+					stack = debugstack(3, 30, 0) }
+				while #log > 40 do table.remove(log, 1) end
+			end
+		end
+	end
+end
+local taintHooked = {}
+function ns.InstallTaintWatch()
+	if not ns.taintTrace or not issecurevariable then return end
+	local function Hook(owner, ownerName, method)
+		local id = ownerName .. ":" .. method
+		if taintHooked[id] then return end
+		local tbl = owner or _G
+		if type(tbl) == "table" and type(tbl[method]) == "function" then
+			taintHooked[id] = true
+			if owner then
+				hooksecurefunc(owner, method, function() TaintWatchCheck(id) end)
+			else
+				hooksecurefunc(method, function() TaintWatchCheck(id) end)
+			end
+		end
+	end
+	if WorldMapFrame then
+		for _, m in ipairs({ "SetMapID", "OnMapChanged", "RefreshQuestLog", "RefreshOverlayFrames",
+			"SetDisplayState", "RefreshAll", "ResetZoom" }) do
+			Hook(WorldMapFrame, "WorldMapFrame", m)
+		end
+	end
+	for _, f in ipairs({ "QuestLogQuests_Update", "QuestMapFrame_UpdateAll", "ShowUIPanel" }) do
+		Hook(nil, "_G", f)
+	end
+end
+
 -- Relevé toutes les 0,5 s pendant le suivi (chronologie de l'apparition des teintes).
 C_Timer.NewTicker(0.5, function()
 	if ns.taintTrace then ns.TaintScan() end
@@ -1612,6 +1665,7 @@ events:SetScript("OnEvent", function(_, event, addonName)
 		C_Timer.After(0, BuildSettingsPanel) -- Polypode crée P.optionsCategory à son PLAYER_LOGIN
 		if ns.taintTrace then
 			C_Timer.After(3, function() ns.TaintScan("chargement") end)
+			ns.InstallTaintWatch()
 		end
 		if Settings_().shown then
 			P.ToggleMap(true)
