@@ -89,7 +89,6 @@ P.AddTranslations(ns.L, "ptBR", {
 	["Maj + clic gauche : recentrer la carte (position, taille et plan par défaut), comme /poly map reset"] = "Shift + clique esquerdo: recentralizar o mapa (posição, tamanho e camada padrão), como /poly map reset",
 	["Clic droit : options de la carte"] = "Clique direito: opções do mapa",
 	["afficher / masquer la petite carte de zone (map reset : la recentrer)"] = "mostrar / ocultar o pequeno mapa de zona (map reset: recentralizá-lo)",
-	["Polypode Map : %d champ(s) teinté(s) relevé(s)"] = "Polypode Map: %d campo(s) contaminado(s) registrado(s)",
 	-- Members.lua
 	["%d s"] = "%d s",
 	["%d min"] = "%d min",

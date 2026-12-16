@@ -181,7 +181,7 @@ local PROVIDER_GROUPS = {
 -- objets teintés, que le journal de quêtes de la carte du monde relisait (QuestLogQuests_Update →
 -- POIButtonUtil.GetStyle) : boutons du journal teintés, puis navigation manette, et
 -- SetPreferredGamepadInteractTarget bloquée à l'ouverture et à la fermeture de la carte du monde
--- (relevé /pmap taint du 2026-12-16, 1.17.12). Sur notre carte, mêmes valeurs lues directement.
+-- (diagnostic du 2026-12-16, 1.17.12). Sur notre carte, mêmes valeurs lues directement.
 local function QuestStyle(questID)
 	local style = POIButtonUtil.Style
 	if C_QuestLog.IsComplete(questID) then
@@ -483,7 +483,7 @@ end
 -- journal de quêtes de la carte du monde répond (QuestLogQuests_Update, surbrillance). Depuis notre
 -- exécution teintée, ses boutons étaient réécrits teintés (ne serait-ce que par la sortie de la
 -- souris quand la carte du monde s'ouvre par-dessus), puis la navigation manette les reprenait :
--- SetPreferredGamepadInteractTarget bloquée (relevé /pmap taint du 2026-12-16). Sur notre carte :
+-- SetPreferredGamepadInteractTarget bloquée (diagnostic du 2026-12-16). Sur notre carte :
 -- l'infobulle seule (titre, type, temps restant, objectifs).
 local function QuestPinEnter(self)
 	local questID = self.GetQuestID and self:GetQuestID()
@@ -618,7 +618,7 @@ local function CreateCanvas(parent)
 	-- exécution teintée, ses boutons de quête (layoutIndex, sortKey...) étaient réécrits teintés ; la
 	-- navigation manette les reprenait (SmartNavigation.currentButton) et teintait la gestion de la
 	-- manette : SetPreferredGamepadInteractTarget bloquée à l'ouverture et à la fermeture de la carte du
-	-- monde (relevé /pmap taint du 2026-12-16). Sur notre carte, rien n'est « survolé » par la
+	-- monde (diagnostic du 2026-12-16). Sur notre carte, rien n'est « survolé » par la
 	-- manette (UpdateGamepadCursor coupée, currentPoIPins toujours vide) : seule la partie des
 	-- repères masquants est gardée.
 	map.UnregisterPin = function(self, pin)
@@ -1116,18 +1116,14 @@ local function Build()
 			return
 		end
 		if paused then
-			if ns.taintTrace then ns.TaintScan("avant gel") end
 			Freeze()
-			if ns.taintTrace then ns.TaintScan("après gel") end
 		else
-			if ns.taintTrace then ns.TaintScan("avant reprise") end
 			Unfreeze()
 			canvas:GetScript("OnShow")(canvas)
 			ApplyPendingProviders()
 			if ns.OnBlizzardMapClosed then
 				ns.OnBlizzardMapClosed() -- icônes de HereBeDragons reprises (Plugins.lua)
 			end
-			if ns.taintTrace then ns.TaintScan("après reprise") end
 		end
 	end
 	-- Vérifié à chaque image par notre propre OnUpdate, jamais par HookScript sur la carte du monde :
@@ -1537,180 +1533,9 @@ function ns.ResetMap()
 	UpdateLockButton()
 end
 
--- Diagnostic de teinte (1.17.4) : quels champs des gestionnaires de la manette et du mode
--- Édition de Blizzard sont teintés, et par quel addon (issecurevariable). /pmap taint : relevé
--- immédiat, puis un relevé après chaque gel et chaque reprise de la carte (session) ; résultats
--- dans PolypodeMapDB.taintScan (lisibles après /reload ou /quit).
-local TAINT_ROOTS = { "GamepadMode", "GamepadSharedUtility", "GamepadMainActionBarFrame",
-	"EditModeManagerFrame", "SmartNavigation", "POIButtonHighlightManager", "SoftCursor",
-	"WorldMapFrame", "QuestMapFrame", "QuestScrollFrame", "UIPanelWindows", "MapUtil", "QuestCache" }
-local TAINT_MAX_DEPTH, TAINT_MAX_CHECKS = 3, 80000
-
-function ns.TaintScan(step)
-	if not issecurevariable then return end
-	local found, seen, checks = {}, {}, 0
-	local function Scan(t, path, depth)
-		if seen[t] or checks > TAINT_MAX_CHECKS then return end
-		seen[t] = true
-		for k, v in pairs(t) do
-			checks = checks + 1
-			local kType = type(k)
-			if kType == "string" or kType == "number" or kType == "boolean" then
-				local ok, secure, by = pcall(issecurevariable, t, k)
-				local sub = path .. "." .. tostring(k)
-				if ok and not secure then found[#found + 1] = sub .. " = " .. tostring(by) end
-				if type(v) == "table" and depth < TAINT_MAX_DEPTH then
-					Scan(v, sub, depth + 1)
-				end
-			end
-		end
-	end
-	for _, name in ipairs(TAINT_ROOTS) do
-		local root = _G[name]
-		if type(root) == "table" then pcall(Scan, root, name, 0) end
-	end
-	-- 1.17.11 : variables globales teintées par Polypode Map (hors les nôtres), par exemple une
-	-- globale écrite par du code de Blizzard exécuté depuis notre carte, puis relue par la carte du
-	-- monde (QuestPinMixin:OnMouseLeave lit la globale questID).
-	for k in pairs(_G) do
-		checks = checks + 1
-		if type(k) == "string" and not k:find("^Polypode") and not k:find("^SLASH_POLYPODE") then
-			local ok, secure, by = pcall(issecurevariable, k)
-			if ok and not secure and by == ADDON_NAME then found[#found + 1] = "_G." .. k .. " = " .. by end
-		end
-	end
-	table.sort(found)
-	if not PolypodeMapDB then return #found end
-	-- Chronologie (step nil, toutes les 0,5 s) : enregistrée seulement si la liste a changé.
-	local signature = table.concat(found, "|")
-	if not step and signature == ns.taintLastSignature then return #found end
-	ns.taintLastSignature = signature
-	local log = PolypodeMapDB.taintScan or {}
-	PolypodeMapDB.taintScan = log
-	log[#log + 1] = { when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000), step = step or "changement",
-		worldMap = WorldMapFrame and WorldMapFrame:IsShown() or false, checks = checks, tainted = found }
-	while #log > 40 do table.remove(log, 1) end
-	return #found
-end
-
--- Pile d'appels (1.17.10) : accroches (hooksecurefunc, suivi actif seulement) sur les fonctions
--- de Blizzard qui écrivent les champs teintés à l'ouverture de la carte du monde. Après chacune,
--- le premier champ surveillé devenu teinté par Polypode est noté avec la pile d'appels
--- (debugstack) : on voit quel code l'a écrit et qui l'a appelé.
-local TAINT_WATCH = {
-	{ "WorldMapFrame", "mapID" }, { "WorldMapFrame", "mapArtID" }, { "QuestMapFrame", "layoutIndex" },
-}
-local taintWatchDone = {}
--- 1.17.13 : piles rangées à part (PolypodeMapDB.taintStacks, 30 dernières), la chronologie les
--- poussait hors des 40 relevés.
-local function AddTaintStack(entry)
-	local log = PolypodeMapDB.taintStacks or {}
-	PolypodeMapDB.taintStacks = log
-	entry.when = date("%H:%M:%S") .. format(".%03d", (GetTime() % 1) * 1000)
-	entry.stack = debugstack(4, 30, 0)
-	log[#log + 1] = entry
-	while #log > 30 do table.remove(log, 1) end
-end
-local function TaintWatchCheck(hookName)
-	if not PolypodeMapDB then return end
-	for i, w in ipairs(TAINT_WATCH) do
-		local t = _G[w[1]]
-		if not taintWatchDone[i] and type(t) == "table" then
-			local ok, secure, by = pcall(issecurevariable, t, w[2])
-			if ok and not secure and tostring(by):find("Polypode") then
-				taintWatchDone[i] = true
-				AddTaintStack({ step = "pile " .. hookName, field = w[1] .. "." .. w[2] .. " = " .. tostring(by) })
-			end
-		end
-	end
-end
-
--- 1.17.13 : à chaque mise à jour du journal de quêtes (ResetLayoutIndex), rang du premier bouton
--- dont la pose (SetFrameLayoutIndex) laisse QuestMapFrame.layoutIndex teinté, avec sa quête.
-local layoutCount, layoutReported = 0, false
-local function LayoutTainted()
-	local ok, secure, by = pcall(issecurevariable, QuestMapFrame, "layoutIndex")
-	return ok and not secure, by
-end
-local function OnResetLayoutIndex()
-	layoutCount, layoutReported = 0, false
-	local tainted, by = LayoutTainted()
-	if tainted then
-		layoutReported = true
-		AddTaintStack({ step = "journal : remise à zéro teintée", field = tostring(by) })
-	end
-end
-local function OnSetFrameLayoutIndex(_, frame)
-	layoutCount = layoutCount + 1
-	if layoutReported then return end
-	local tainted, by = LayoutTainted()
-	if tainted then
-		layoutReported = true
-		local info = type(frame) == "table" and frame.info
-		AddTaintStack({ step = "journal : bouton " .. layoutCount, field = tostring(by),
-			questID = type(frame) == "table" and frame.questID or nil,
-			title = type(info) == "table" and info.title or nil,
-			isHeader = type(info) == "table" and info.isHeader or nil,
-			frameName = type(frame) == "table" and frame.GetDebugName and frame:GetDebugName() or nil })
-	end
-end
-local taintHooked = {}
-function ns.InstallTaintWatch()
-	if not ns.taintTrace or not issecurevariable then return end
-	local function Hook(owner, ownerName, method)
-		local id = ownerName .. ":" .. method
-		if taintHooked[id] then return end
-		local tbl = owner or _G
-		if type(tbl) == "table" and type(tbl[method]) == "function" then
-			taintHooked[id] = true
-			if owner then
-				hooksecurefunc(owner, method, function() TaintWatchCheck(id) end)
-			else
-				hooksecurefunc(method, function() TaintWatchCheck(id) end)
-			end
-		end
-	end
-	if WorldMapFrame then
-		for _, m in ipairs({ "SetMapID", "OnMapChanged", "RefreshQuestLog", "RefreshOverlayFrames",
-			"SetDisplayState", "RefreshAll", "ResetZoom" }) do
-			Hook(WorldMapFrame, "WorldMapFrame", m)
-		end
-	end
-	for _, f in ipairs({ "QuestLogQuests_Update", "QuestMapFrame_UpdateAll", "ShowUIPanel" }) do
-		Hook(nil, "_G", f)
-	end
-	-- 1.17.11 : dans QuestLogQuests_Update, ResetLayoutIndex est la première écriture de
-	-- QuestMapFrame.layoutIndex (après la remise à zéro des réserves de boutons).
-	if QuestMapFrame and not taintHooked.layout and type(QuestMapFrame.ResetLayoutIndex) == "function"
-		and type(QuestMapFrame.SetFrameLayoutIndex) == "function" then
-		taintHooked.layout = true
-		hooksecurefunc(QuestMapFrame, "ResetLayoutIndex", OnResetLayoutIndex)
-		hooksecurefunc(QuestMapFrame, "SetFrameLayoutIndex", OnSetFrameLayoutIndex)
-	end
-end
-
--- Relevé toutes les 0,5 s pendant le suivi (chronologie de l'apparition des teintes).
-C_Timer.NewTicker(0.5, function()
-	if ns.taintTrace then ns.TaintScan() end
-end)
-
--- /poly map : bascule ; /poly map reset : carte recentrée ; taint : diagnostic.
+-- /poly map : bascule ; /poly map reset : carte recentrée.
 local function SlashMap(args)
-	if args and args[1] and args[1]:lower() == "taint" then
-		-- Suivi gardé d'une session à l'autre (PolypodeMapDB.taintTrace) : une commande tapée dans la
-		-- discussion teinte à elle seule la gestion de la manette (fermeture de la discussion depuis
-		-- l'exécution de la commande) ; l'essai se fait donc après un /reload, sans rien taper.
-		-- /pmap taint off : suivi arrêté.
-		if args[2] and args[2]:lower() == "off" then
-			ns.taintTrace = false
-			if PolypodeMapDB then PolypodeMapDB.taintTrace = nil end
-			return
-		end
-		ns.taintTrace = true
-		if PolypodeMapDB then PolypodeMapDB.taintTrace = true end
-		local n = ns.TaintScan("commande") or 0
-		UIErrorsFrame:AddMessage(L["Polypode Map : %d champ(s) teinté(s) relevé(s)"]:format(n), 1, 0.82, 0)
-	elseif args and args[1] and args[1]:lower() == "reset" then
+	if args and args[1] and args[1]:lower() == "reset" then
 		ns.ResetMap()
 	else
 		P.ToggleMap()
@@ -1771,14 +1596,11 @@ events:SetScript("OnEvent", function(_, event, addonName)
 			if ns.OnSettingsLoaded then
 				ns.OnSettingsLoaded(isNew)
 			end
-			ns.taintTrace = PolypodeMapDB.taintTrace == true
+			-- Relevés du diagnostic de teinte (1.17.4 à 1.17.13, retiré en 1.17.14) : effacés.
+			PolypodeMapDB.taintTrace, PolypodeMapDB.taintScan, PolypodeMapDB.taintStacks = nil, nil, nil
 		end
 	elseif event == "PLAYER_LOGIN" then
 		C_Timer.After(0, BuildSettingsPanel) -- Polypode crée P.optionsCategory à son PLAYER_LOGIN
-		if ns.taintTrace then
-			C_Timer.After(3, function() ns.TaintScan("chargement") end)
-			ns.InstallTaintWatch()
-		end
 		if Settings_().shown then
 			P.ToggleMap(true)
 		end

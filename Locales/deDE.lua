@@ -89,7 +89,6 @@ P.AddTranslations(ns.L, "deDE", {
 	["Maj + clic gauche : recentrer la carte (position, taille et plan par défaut), comme /poly map reset"] = "Umschalt + Linksklick: Karte zurücksetzen (Standardposition, -größe und -ebene), wie /poly map reset",
 	["Clic droit : options de la carte"] = "Rechtsklick: Optionen der Karte",
 	["afficher / masquer la petite carte de zone (map reset : la recentrer)"] = "kleine Zonenkarte ein-/ausblenden (map reset: zurücksetzen)",
-	["Polypode Map : %d champ(s) teinté(s) relevé(s)"] = "Polypode Map: %d verunreinigte(s) Feld(er) erfasst",
 	-- Members.lua
 	["%d s"] = "%d s",
 	["%d min"] = "%d Min.",
