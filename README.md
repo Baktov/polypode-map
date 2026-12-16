@@ -213,6 +213,7 @@ other language).*
 
 ## Version
 
+`1.17.11` : diagnostic `/pmap taint` : variables globales teintées relevées, écoute à l'intérieur du journal de quêtes.
 `1.17.10` : diagnostic `/pmap taint` : pile d'appels notée quand la carte du monde ou son journal de quêtes reçoit un champ teinté.
 `1.17.9` : diagnostic `/pmap taint` étendu à la carte du monde et à son journal de quêtes.
 

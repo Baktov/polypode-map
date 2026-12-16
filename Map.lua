@@ -1510,6 +1510,16 @@ function ns.TaintScan(step)
 		local root = _G[name]
 		if type(root) == "table" then pcall(Scan, root, name, 0) end
 	end
+	-- 1.17.11 : variables globales teintées par Polypode Map (hors les nôtres), par exemple une
+	-- globale écrite par du code de Blizzard exécuté depuis notre carte, puis relue par la carte du
+	-- monde (QuestPinMixin:OnMouseLeave lit la globale questID).
+	for k in pairs(_G) do
+		checks = checks + 1
+		if type(k) == "string" and not k:find("^Polypode") and not k:find("^SLASH_POLYPODE") then
+			local ok, secure, by = pcall(issecurevariable, k)
+			if ok and not secure and by == ADDON_NAME then found[#found + 1] = "_G." .. k .. " = " .. by end
+		end
+	end
 	table.sort(found)
 	if not PolypodeMapDB then return #found end
 	-- Chronologie (step nil, toutes les 0,5 s) : enregistrée seulement si la liste a changé.
@@ -1574,6 +1584,12 @@ function ns.InstallTaintWatch()
 	end
 	for _, f in ipairs({ "QuestLogQuests_Update", "QuestMapFrame_UpdateAll", "ShowUIPanel" }) do
 		Hook(nil, "_G", f)
+	end
+	-- 1.17.11 : dans QuestLogQuests_Update, ResetLayoutIndex est la première écriture de
+	-- QuestMapFrame.layoutIndex (après la remise à zéro des réserves de boutons).
+	if QuestMapFrame then
+		Hook(QuestMapFrame, "QuestMapFrame", "ResetLayoutIndex")
+		Hook(QuestMapFrame, "QuestMapFrame", "SetFrameLayoutIndex")
 	end
 end
 
