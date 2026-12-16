@@ -181,6 +181,9 @@ Map propose aussi « Disposition de la carte... ».
 - Positions et pings passent par la synchronisation de Polypode (token, comptes autorisés), en
   chuchotement addon entre vos clients ; ils ne sont pas sauvegardés.
 - Un personnage supprimé dans Polypode (Maj + clic) : sa position est oubliée.
+- Pendant que la carte du monde (ou la carte de vol) est ouverte, la petite carte est mise en
+  pause et reste vide ; elle revient à sa fermeture. Les deux cartes partagent des données du
+  jeu, et la petite carte gênait la carte du monde en combat.
 
 ---
 
@@ -209,6 +212,7 @@ other language).*
 
 ## Version
 
+`1.17.1` : plus d'erreur « Polypode_Map a tenté d'appeler la fonction protégée SetPassThroughButtons » en ouvrant la **carte du monde en combat** : la petite carte est mise en pause (vide) tant que la carte du monde ou la carte de vol est ouverte.
 `1.17.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.
 `1.16.4` : plus d'erreur Lua « attempt to index field 'ScaleAnimation' » au premier **clic sur la petite carte** (ping), quand son repère est créé.
 `1.16.3` : **interface manette** de Blizzard : plus de « Polypode_Map a été bloqué à cause d'une action qui n'est utilisable que par l'IU de Blizzard » (`SetPreferredGamepadInteractTarget`) en ouvrant la fiche de personnage ou une autre fenêtre, même sans toucher à la carte. Le curseur de la manette ne survole plus les repères de la petite carte et ne la fait plus défiler.

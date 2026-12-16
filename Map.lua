@@ -384,8 +384,10 @@ local function SaveZoom()
 	end
 end
 
+-- Carte suspendue (masquée, voir UpdateBlizzardMapPause) : pas de changement de carte, qui
+-- viderait les caches communs des cartes de Blizzard ; OnShow reprend la carte du joueur.
 local function SetMap(mapID)
-	if mapID and mapID ~= canvas:GetMapID() then
+	if mapID and canvas:IsShown() and mapID ~= canvas:GetMapID() then
 		canvas:SetMapID(mapID)
 		ApplyZoom()
 	end
@@ -905,6 +907,43 @@ local function Build()
 		ApplyZoom()
 	end)
 
+	-- Carte du monde ou carte de vol de Blizzard ouverte : notre carte est suspendue (masquée).
+	-- Le moteur de carte vide à chaque image et à chaque changement de carte des caches communs à
+	-- toutes les cartes (ClearCachedActivitiesForPlayer de SharedMapPoiTemplates.lua : quêtes,
+	-- expéditions, points d'intérêt), que nos fournisseurs remplissent ensuite. Faits depuis notre
+	-- exécution teintée, ces caches teintaient la carte du monde qui les relisait : en combat,
+	-- SetPassThroughButtons bloquée sur ses repères de quête (WoW Forever, 2026-12-16). Suspendue,
+	-- notre carte ne les touche plus et la carte du monde les refait elle-même.
+	local BLIZZARD_MAPS = { "WorldMapFrame", "FlightMapFrame" }
+	local function BlizzardMapShown()
+		for _, name in ipairs(BLIZZARD_MAPS) do
+			local other = _G[name]
+			if type(other) == "table" and other.IsShown and other:IsShown() then
+				return true
+			end
+		end
+		return false
+	end
+	local function UpdateBlizzardMapPause()
+		local paused = BlizzardMapShown()
+		if canvas:IsShown() == paused then
+			canvas:SetShown(not paused)
+		end
+	end
+	-- Tout de suite à l'ouverture et à la fermeture (cartes déjà chargées), sinon au tic suivant.
+	local hookedMaps = {}
+	local function HookBlizzardMaps()
+		for _, name in ipairs(BLIZZARD_MAPS) do
+			local other = _G[name]
+			if not hookedMaps[name] and type(other) == "table" and other.HookScript then
+				other:HookScript("OnShow", UpdateBlizzardMapPause)
+				other:HookScript("OnHide", UpdateBlizzardMapPause)
+				hookedMaps[name] = true
+			end
+		end
+	end
+	HookBlizzardMaps()
+
 	-- Survol, coordonnées et suivi du joueur.
 	local elapsedTick, elapsedFollow = 0, 0
 	frame:SetScript("OnUpdate", function(_, elapsed)
@@ -912,6 +951,8 @@ local function Build()
 		if elapsedTick < TICK then
 			return
 		end
+		HookBlizzardMaps()
+		UpdateBlizzardMapPause()
 		elapsedFollow = elapsedFollow + elapsedTick
 		elapsedTick = 0
 		local isOver = frame:IsMouseOver()
@@ -982,7 +1023,7 @@ local function Build()
 	ApplyLayout()
 	UpdateLockButton()
 	UpdateHover(false)
-	canvas:Show()
+	canvas:SetShown(not BlizzardMapShown())
 	P.ui.mapFrame = frame
 end
 

@@ -176,6 +176,9 @@ the ones it received. With the gamepad interface, the Map button menu also offer
 - Positions and pings go through Polypode's synchronization (token, allowed accounts), as addon
   whispers between your clients; they are not saved.
 - A character deleted in Polypode (Shift + click): its position is forgotten.
+- While the world map (or the flight map) is open, the small map is paused and stays empty; it
+  comes back when it closes. Both maps share game data, and the small map disturbed the world
+  map in combat.
 
 ---
 
