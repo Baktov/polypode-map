@@ -494,6 +494,22 @@ local function CreateCanvas(parent)
 	-- personnage...), sans que la carte soit touchée (taint.log du 2026-12-04). Notre carte ne se
 	-- pilote pas à la manette : ce suivi est coupé (le survol à la souris reste celui des repères).
 	map.UpdateGamepadCursor = function() end
+	-- Interface manette toujours : MapCanvasMixin:UnregisterPin (chaque repère retiré, à chaque
+	-- rafraîchissement d'un fournisseur) appelle ExitMapPin → OnMouseLeave du repère. Pour un repère
+	-- de quête : POIButtonHighlightManager:ClearHighlight et EventRegistry « MapCanvas.QuestPin.OnLeave »,
+	-- auquel le journal de quêtes de la carte du monde répond par QuestLogQuests_Update. Depuis notre
+	-- exécution teintée, ses boutons de quête (layoutIndex, sortKey...) étaient réécrits teintés ; la
+	-- navigation manette les reprenait (SmartNavigation.currentButton) et teintait la gestion de la
+	-- manette : SetPreferredGamepadInteractTarget bloquée à l'ouverture et à la fermeture de la carte du
+	-- monde (relevé /pmap taint du 2026-12-16). Sur notre carte, rien n'est « survolé » par la
+	-- manette (UpdateGamepadCursor coupée, currentPoIPins toujours vide) : seule la partie des
+	-- repères masquants est gardée.
+	map.UnregisterPin = function(self, pin)
+		if pin:IsPinSuppressor() then
+			tDeleteItem(self.pinSuppressors, pin)
+			self:SetPinSuppressionDirty()
+		end
+	end
 	map:SetScript("OnUpdate", map.OnUpdate)
 	map:SetScript("OnEvent", map.OnEvent)
 	map:SetScript("OnHide", map.OnHide)

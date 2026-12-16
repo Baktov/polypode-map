@@ -213,6 +213,8 @@ other language).*
 
 ## Version
 
+`1.17.5` : **interface manette** : plus de « Polypode_Map a tenté d'appeler la fonction protégée SetPreferredGamepadInteractTarget » à l'ouverture et à la fermeture de la **carte du monde** (les repères de quête retirés de la petite carte faisaient redessiner le journal de quêtes de la carte du monde).
+
 `1.17.4` : commande de diagnostic `/pmap taint` (relevé des champs teintés de l'interface manette et du mode Édition, après chaque gel et reprise de la carte), pour trouver la cause de l'erreur SetPreferredGamepadInteractTarget restante.
 
 `1.17.3` : **interface manette** : plus de « Polypode_Map a tenté d'appeler la fonction protégée SetPreferredGamepadInteractTarget » en **fermant la carte du monde** (effet de bord de la 1.17.1).
