@@ -252,6 +252,11 @@ function ns.ApplyProviders()
 	if not canvas then
 		return
 	end
+	if ns.mapFrozen then
+		-- Carte figée (carte du monde ouverte) : appliqué à la reprise.
+		ns.providersPending = true
+		return
+	end
 	local db = Settings_()
 	SetProviderGroup("quests", db.showQuests, ProvidersFromNames(PROVIDER_GROUPS.quests))
 	SetProviderGroup("worldQuests", db.showWorldQuests, function()
@@ -384,10 +389,10 @@ local function SaveZoom()
 	end
 end
 
--- Carte suspendue (masquée, voir UpdateBlizzardMapPause) : pas de changement de carte, qui
--- viderait les caches communs des cartes de Blizzard ; OnShow reprend la carte du joueur.
+-- Carte figée (voir UpdateBlizzardMapPause) : pas de changement de carte, qui viderait les caches
+-- communs des cartes de Blizzard ; la reprise revient à la carte du joueur.
 local function SetMap(mapID)
-	if mapID and canvas:IsShown() and mapID ~= canvas:GetMapID() then
+	if mapID and not ns.mapFrozen and mapID ~= canvas:GetMapID() then
 		canvas:SetMapID(mapID)
 		ApplyZoom()
 	end
@@ -907,13 +912,61 @@ local function Build()
 		ApplyZoom()
 	end)
 
-	-- Carte du monde ou carte de vol de Blizzard ouverte : notre carte est suspendue (masquée).
-	-- Le moteur de carte vide à chaque image et à chaque changement de carte des caches communs à
-	-- toutes les cartes (ClearCachedActivitiesForPlayer de SharedMapPoiTemplates.lua : quêtes,
-	-- expéditions, points d'intérêt), que nos fournisseurs remplissent ensuite. Faits depuis notre
-	-- exécution teintée, ces caches teintaient la carte du monde qui les relisait : en combat,
-	-- SetPassThroughButtons bloquée sur ses repères de quête (WoW Forever, 2026-12-16). Suspendue,
-	-- notre carte ne les touche plus et la carte du monde les refait elle-même.
+	-- Carte du monde ou carte de vol de Blizzard ouverte : notre carte est figée (dernière image
+	-- gardée). Le moteur de carte vide à chaque image et à chaque changement de carte des caches
+	-- communs à toutes les cartes (ClearCachedActivitiesForPlayer de SharedMapPoiTemplates.lua :
+	-- quêtes, expéditions, points d'intérêt), que nos fournisseurs remplissent ensuite. Faits depuis
+	-- notre exécution teintée, ces caches teintaient la carte du monde qui les relisait : en combat,
+	-- SetPassThroughButtons bloquée sur ses repères de quête (WoW Forever, 2026-12-16). Figée, notre
+	-- carte ne les touche plus et la carte du monde les refait elle-même.
+	-- Gel : la partie « masquage » du moteur (MapCanvasMixin.OnHide : événements, minuteurs et
+	-- rappels des fournisseurs coupés, leurs repères restent affichés), plus de OnUpdate ni de
+	-- OnEvent, repères insensibles à la souris (un clic sur une quête changerait le suivi depuis
+	-- notre exécution, et la carte du monde se rafraîchirait teintée). Reprise : réglages d'origine,
+	-- puis notre OnShow (carte du joueur, caches vidés, tout redessiné).
+	local pinMouse = {} -- [repère] = { clic, survol } d'avant le gel
+	local function Freeze()
+		MapCanvasMixin.OnHide(canvas)
+		canvas:SetScript("OnUpdate", nil)
+		canvas:SetScript("OnEvent", nil)
+		pcall(function()
+			for pin in canvas:EnumerateAllPins() do
+				pinMouse[pin] = { pin:IsMouseClickEnabled(), pin:IsMouseMotionEnabled() }
+				pin:SetMouseClickEnabled(false)
+				pin:SetMouseMotionEnabled(false)
+			end
+		end)
+		ns.mapFrozen = true
+	end
+	-- Remet les réglages d'avant le gel, sans redessiner.
+	local function Unfreeze()
+		ns.mapFrozen = false
+		for pin, mouse in pairs(pinMouse) do
+			pin:SetMouseClickEnabled(mouse[1])
+			pin:SetMouseMotionEnabled(mouse[2])
+		end
+		wipe(pinMouse)
+		canvas:SetScript("OnUpdate", canvas.OnUpdate)
+		canvas:SetScript("OnEvent", canvas.OnEvent)
+	end
+	-- Fournisseurs changés dans les options pendant le gel : appliqués après la reprise (fournisseurs
+	-- de nouveau actifs, SetProviderGroup pouvant masquer puis réafficher la carte).
+	local function ApplyPendingProviders()
+		if ns.providersPending then
+			ns.providersPending = false
+			ns.ApplyProviders()
+		end
+	end
+	-- Petite carte masquée pendant le gel (fenêtre fermée...) : le masquage du moteur est déjà fait.
+	canvas:SetScript("OnHide", function(self)
+		if ns.mapFrozen then
+			Unfreeze()
+			ApplyPendingProviders()
+			return
+		end
+		MapCanvasMixin.OnHide(self)
+	end)
+
 	local BLIZZARD_MAPS = { "WorldMapFrame", "FlightMapFrame" }
 	local function BlizzardMapShown()
 		for _, name in ipairs(BLIZZARD_MAPS) do
@@ -926,8 +979,15 @@ local function Build()
 	end
 	local function UpdateBlizzardMapPause()
 		local paused = BlizzardMapShown()
-		if canvas:IsShown() == paused then
-			canvas:SetShown(not paused)
+		if paused == (ns.mapFrozen == true) or not canvas:IsVisible() then
+			return
+		end
+		if paused then
+			Freeze()
+		else
+			Unfreeze()
+			canvas:GetScript("OnShow")(canvas)
+			ApplyPendingProviders()
 		end
 	end
 	-- Tout de suite à l'ouverture et à la fermeture (cartes déjà chargées), sinon au tic suivant.
@@ -964,7 +1024,7 @@ local function Build()
 		end
 		if elapsedFollow >= FOLLOW_INTERVAL then
 			elapsedFollow = 0
-			if Settings_().followPlayer and not hovered then
+			if Settings_().followPlayer and not hovered and not ns.mapFrozen then
 				local before = canvas:GetMapID()
 				SetMap(PlayerMapID())
 				if before ~= canvas:GetMapID() and header:IsShown() then
@@ -1023,7 +1083,7 @@ local function Build()
 	ApplyLayout()
 	UpdateLockButton()
 	UpdateHover(false)
-	canvas:SetShown(not BlizzardMapShown())
+	canvas:Show()
 	P.ui.mapFrame = frame
 end
 

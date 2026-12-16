@@ -181,9 +181,10 @@ Map propose aussi « Disposition de la carte... ».
 - Positions et pings passent par la synchronisation de Polypode (token, comptes autorisés), en
   chuchotement addon entre vos clients ; ils ne sont pas sauvegardés.
 - Un personnage supprimé dans Polypode (Maj + clic) : sa position est oubliée.
-- Pendant que la carte du monde (ou la carte de vol) est ouverte, la petite carte est mise en
-  pause et reste vide ; elle revient à sa fermeture. Les deux cartes partagent des données du
-  jeu, et la petite carte gênait la carte du monde en combat.
+- Pendant que la carte du monde (ou la carte de vol) est ouverte, la petite carte est figée : elle
+  garde sa dernière image, sans suivre le joueur ni réagir à la souris, et reprend à sa fermeture.
+  Les deux cartes partagent des données du jeu, et la petite carte gênait la carte du monde en
+  combat.
 
 ---
 
@@ -212,6 +213,7 @@ other language).*
 
 ## Version
 
+`1.17.2` : pendant que la carte du monde est ouverte, la petite carte est **figée** sur sa dernière image au lieu d'être vide ; elle reprend à la fermeture.
 `1.17.1` : plus d'erreur « Polypode_Map a tenté d'appeler la fonction protégée SetPassThroughButtons » en ouvrant la **carte du monde en combat** : la petite carte est mise en pause (vide) tant que la carte du monde ou la carte de vol est ouverte.
 `1.17.0` : avec Polypode 2.36, les textes de ses fenêtres suivent l'option **Police du thème Polypode** (police du jeu, Alegreya Sans, Arial Narrow ou Fira Sans Light), changée tout de suite. Avec un autre thème, ou une version plus ancienne de Polypode, rien ne change.
 `1.16.4` : plus d'erreur Lua « attempt to index field 'ScaleAnimation' » au premier **clic sur la petite carte** (ping), quand son repère est créé.
