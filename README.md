@@ -213,6 +213,8 @@ other language).*
 
 ## Version
 
+`1.17.9` : diagnostic `/pmap taint` étendu à la carte du monde et à son journal de quêtes.
+
 `1.17.8` : diagnostic `/pmap taint` : chronologie (relevé toutes les demi-secondes pendant le suivi, enregistré quand il change).
 
 `1.17.7` : diagnostic `/pmap taint` gardé d'une session à l'autre (relevé au chargement, puis à chaque gel et reprise de la carte) jusqu'à `/pmap taint off`.

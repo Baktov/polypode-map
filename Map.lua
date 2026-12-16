@@ -1483,8 +1483,9 @@ end
 -- immédiat, puis un relevé après chaque gel et chaque reprise de la carte (session) ; résultats
 -- dans PolypodeMapDB.taintScan (lisibles après /reload ou /quit).
 local TAINT_ROOTS = { "GamepadMode", "GamepadSharedUtility", "GamepadMainActionBarFrame",
-	"EditModeManagerFrame", "SmartNavigation", "POIButtonHighlightManager", "SoftCursor" }
-local TAINT_MAX_DEPTH, TAINT_MAX_CHECKS = 3, 30000
+	"EditModeManagerFrame", "SmartNavigation", "POIButtonHighlightManager", "SoftCursor",
+	"WorldMapFrame", "QuestMapFrame", "QuestScrollFrame", "UIPanelWindows", "MapUtil" }
+local TAINT_MAX_DEPTH, TAINT_MAX_CHECKS = 3, 80000
 
 function ns.TaintScan(step)
 	if not issecurevariable then return end
