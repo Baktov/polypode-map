@@ -1,4 +1,4 @@
-## Interface: 120000, 16001
+## Interface: 120107, 16001
 ## Title: Polypode Map
 ## Title-deDE: Polypode Karte
 ## Title-esES: Polypode Mapa
