@@ -20,6 +20,8 @@ table locale. Sans Polypode : `Members.lua` s'arrête tout de suite (ni repères
 ping), options `showNames` / `showAll` / `ping` absentes, catégorie d'options propre « Polypode
 Map », langue du jeu (`P.AddTranslations` posée sur la table locale). **Toute nouvelle fonction
 `P.*` utilisée par Map doit rester gardée** (`if P.X then`), sauf dans `Members.lua`.
+Infobulles : `ns.wrapTooltips` (Locale.lua, 1.17.17) en 5e argument de `AddLine` pour les textes de
+Map : vrai seulement sans `P.ShowTooltip`, qui coupe déjà les lignes elle-même (jamais `true` en dur).
 
 ## Principe
 

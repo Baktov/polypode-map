@@ -34,11 +34,11 @@ end
 local function ShowTooltip(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_LEFT")
 	GameTooltip:AddLine(L["Polypode Map"])
-	GameTooltip:AddLine(L["Clic gauche : afficher / masquer la carte"], 1, 1, 1)
-	GameTooltip:AddLine(L["Maj + clic gauche : recentrer la carte"], 1, 1, 1)
-	GameTooltip:AddLine(L["Clic droit : options de la carte"], 1, 1, 1)
+	GameTooltip:AddLine(L["Clic gauche : afficher / masquer la carte"], 1, 1, 1, ns.wrapTooltips)
+	GameTooltip:AddLine(L["Maj + clic gauche : recentrer la carte"], 1, 1, 1, ns.wrapTooltips)
+	GameTooltip:AddLine(L["Clic droit : options de la carte"], 1, 1, 1, ns.wrapTooltips)
 	if owner == button then
-		GameTooltip:AddLine(L["Glisser : déplacer le bouton autour de la minicarte"], 1, 1, 1)
+		GameTooltip:AddLine(L["Glisser : déplacer le bouton autour de la minicarte"], 1, 1, 1, ns.wrapTooltips)
 	end
 	if P.ShowTooltip then
 		P.ShowTooltip()

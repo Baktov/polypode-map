@@ -12,6 +12,11 @@ ns.hasPolypode = type(Polypode) == "table"
 ns.P = ns.hasPolypode and Polypode or { ui = {} }
 local P = ns.P
 
+-- Infobulles : P.ShowTooltip de Polypode coupe lui-même les textes longs (les couper aussi dans
+-- AddLine laisse des mots seuls sur leur ligne) ; sans elle, c'est au jeu de les couper (5e
+-- argument de AddLine).
+ns.wrapTooltips = P.ShowTooltip == nil
+
 if ns.hasPolypode then
 	-- L[texte français] → texte dans la langue choisie dans Polypode ; avec un Polypode trop ancien
 	-- (sans traductions), le texte français.

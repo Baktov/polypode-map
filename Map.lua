@@ -1099,18 +1099,18 @@ end
 local function ShowHeaderTooltip(owner)
 	GameTooltip:SetOwner(owner, "ANCHOR_TOP")
 	GameTooltip:AddLine(L["Polypode Map"])
-	GameTooltip:AddLine(L["Glisser l'en-tête : déplacer la carte (sauf si elle est figée)"], 1, 1, 1)
+	GameTooltip:AddLine(L["Glisser l'en-tête : déplacer la carte (sauf si elle est figée)"], 1, 1, 1, ns.wrapTooltips)
 	GameTooltip:AddLine(L["Clic gauche sur l'en-tête : ajuster le cadre aux proportions de la carte affichée"],
-		1, 1, 1)
-	GameTooltip:AddLine(L["Clic droit sur l'en-tête : options"], 1, 1, 1)
+		1, 1, 1, ns.wrapTooltips)
+	GameTooltip:AddLine(L["Clic droit sur l'en-tête : options"], 1, 1, 1, ns.wrapTooltips)
 	GameTooltip:AddLine(ns.IsGamepad() and L["Boutons + et - en bas à gauche : zoom ; glisser sur la carte : déplacer la vue"]
-		or L["Molette : zoom ; glisser sur la carte : déplacer la vue"], 1, 1, 1)
+		or L["Molette : zoom ; glisser sur la carte : déplacer la vue"], 1, 1, 1, ns.wrapTooltips)
 	if ns.hasPolypode and Settings_().ping then
-		GameTooltip:AddLine(L["Clic sur la carte : ping montré aux autres personnages"], 1, 1, 1)
+		GameTooltip:AddLine(L["Clic sur la carte : ping montré aux autres personnages"], 1, 1, 1, ns.wrapTooltips)
 	end
 	if TomTom and TomTom.AddWaypoint then
 		GameTooltip:AddLine(ns.IsGamepad() and L["Clic droit sur la carte : point TomTom"]
-			or L["Alt + clic droit sur la carte : point TomTom"], 1, 1, 1)
+			or L["Alt + clic droit sur la carte : point TomTom"], 1, 1, 1, ns.wrapTooltips)
 	end
 	if P.ShowTooltip then
 		P.ShowTooltip()
@@ -1199,7 +1199,7 @@ local function Build()
 	lockButton:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_TOP")
 		GameTooltip:AddLine(Settings_().locked and L["Carte figée"] or L["Carte libre"])
-		GameTooltip:AddLine(L["Clic : figer / libérer (déplacement et taille)"], 1, 1, 1)
+		GameTooltip:AddLine(L["Clic : figer / libérer (déplacement et taille)"], 1, 1, 1, ns.wrapTooltips)
 		if P.ShowTooltip then
 			P.ShowTooltip()
 		else
