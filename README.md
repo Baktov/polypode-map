@@ -213,8 +213,8 @@ other language).*
 
 ## Version
 
-`1.17.18` : plus d'erreur `SetPropagateMouseClicks` sur les points d'intérêt quand la carte s'actualise en combat.
-`1.17.17` : infobulles sans Polypode : les textes longs sont de nouveau coupés (depuis la 1.17.16, ils restaient sur une seule ligne).
+`1.17.18` : correction d'une erreur « action bloquée » (`SetPropagateMouseClicks`) qui pouvait apparaître en combat, quand la carte actualisait ses points d'intérêt.
+`1.17.17` : sans Polypode, les textes longs des infobulles reviennent de nouveau à la ligne (depuis la 1.17.16, ils restaient sur une seule ligne).
 `1.17.16` : infobulles : plus de mots seuls sur leur ligne, les textes longs étaient coupés deux fois. Déclaré pour Retail 12.1.7.
 `1.17.15` : plus d'erreur `SetPassThroughButtons` sur les repères de quête de la carte du monde en combat, au changement de quête suivie, carte du monde fermée : notre carte ne vide ni ne remplit plus les caches communs des cartes de Blizzard (quêtes, expéditions, points d'intérêt).
 `1.17.14` : diagnostic `/pmap taint` retiré (relevés enregistrés effacés au chargement).
