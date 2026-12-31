@@ -770,6 +770,17 @@ local function GuardPin(pin)
 		end
 		pin.polypodeGuarded = true
 	end
+	-- Même cas pour les points d'intérêt (SuperTrackablePinMixin:OnAcquired → UpdateMousePropagation →
+	-- SetPropagateMouseClicks, protégée) : bloquée sur Forever, BugGrabber du 2026-12-30.
+	local propagate = not pin.polypodePropagateGuarded and pin.UpdateMousePropagation
+	if propagate then
+		pin.UpdateMousePropagation = function(self, ...)
+			if not InCombatLockdown() then
+				return propagate(self, ...)
+			end
+		end
+		pin.polypodePropagateGuarded = true
+	end
 	-- Maj + clic sur le point de navigation du jeu (WaypointLocationPinMixin) : lien dans le chat,
 	-- puis CopyToClipboard de la commande /way, fonction protégée bloquée depuis notre exécution
 	-- teintée (ADDON_ACTION_FORBIDDEN). La copie est sautée sur notre carte, le lien reste.
